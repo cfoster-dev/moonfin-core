@@ -13,6 +13,7 @@ import '../../preference/detail_section_layout.dart';
 import '../../preference/preference_constants.dart';
 import '../../preference/user_preferences.dart';
 import '../models/aggregated_item.dart';
+import '../../gwyn/gwyn_resilience_cache_store.dart';
 import '../models/lyrics.dart';
 import '../models/tmdb_item_ref.dart';
 import '../services/blocked_content_gate.dart';
@@ -860,6 +861,8 @@ class ItemDetailViewModel extends ChangeNotifier {
     return id == null || id.isEmpty ? null : id;
   }
 
+  final GwynResilienceCacheStore _resilienceCacheStore;
+
   ItemDetailViewModel({
     required this.itemId,
     String? serverId,
@@ -870,9 +873,12 @@ class ItemDetailViewModel extends ChangeNotifier {
     required TmdbRepository tmdbRepository,
     String? libraryId,
     this._cardItem,
+    GwynResilienceCacheStore? resilienceCacheStore,
   }) : _serverId = serverId,
        _libraryId = libraryId,
        _client = client,
+       _resilienceCacheStore =
+           resilienceCacheStore ?? GwynResilienceCacheStore(),
        _mutations = mutations,
        _mdbListRepository = mdbListRepository,
        _tmdbRepository = tmdbRepository {
@@ -1153,6 +1159,22 @@ class ItemDetailViewModel extends ChangeNotifier {
     }
     notifyListeners();
 
+    // R4: Hydrate last-good detail payload before hitting the network.
+    final resolvedSid = _serverId ?? _client.baseUrl;
+    final resolvedUid = _client.userId ?? '';
+    final cachedDetail = await _resilienceCacheStore.readItem(
+      serverId: resolvedSid,
+      userId: resolvedUid,
+      itemId: itemId,
+    );
+    if (cachedDetail != null &&
+        (gate == null || !gate.isBlockedNow(cachedDetail))) {
+      _item = cachedDetail;
+      _isCardCopy = false;
+      _state = ItemDetailState.ready;
+      notifyListeners();
+    }
+
     try {
       final tmdbRef = TmdbItemRef.tryParse(itemId);
       if (tmdbRef != null && tmdbRef.kind != TmdbItemKind.person) {
@@ -1253,13 +1275,25 @@ class ItemDetailViewModel extends ChangeNotifier {
         }
         gate?.observe(candidate);
         _item = candidate;
+        unawaited(
+          _resilienceCacheStore.writeItem(
+            serverId: resolvedSid,
+            userId: resolvedUid,
+            itemId: itemId,
+            item: candidate,
+          ),
+        );
       }
       _lyrics = LyricsData.empty;
-      final prefs = GetIt.instance<UserPreferences>();
-      final savedSubIndex = prefs.getItemSubtitleStreamIndex(itemId);
-      _selectedSubtitleIndex = savedSubIndex == -2 ? null : savedSubIndex;
-      final savedAudioIndex = prefs.getItemAudioStreamIndex(itemId);
-      _selectedAudioIndex = savedAudioIndex == -2 ? null : savedAudioIndex;
+      final prefs = GetIt.instance.isRegistered<UserPreferences>()
+          ? GetIt.instance<UserPreferences>()
+          : null;
+      if (prefs != null) {
+        final savedSubIndex = prefs.getItemSubtitleStreamIndex(itemId);
+        _selectedSubtitleIndex = savedSubIndex == -2 ? null : savedSubIndex;
+        final savedAudioIndex = prefs.getItemAudioStreamIndex(itemId);
+        _selectedAudioIndex = savedAudioIndex == -2 ? null : savedAudioIndex;
+      }
       _isCardCopy = false;
       _state = ItemDetailState.ready;
       notifyListeners();
@@ -1270,7 +1304,12 @@ class ItemDetailViewModel extends ChangeNotifier {
       // The card was only standing in for the item, so a failed load drops it.
       if (_isCardCopy) _item = null;
       _isCardCopy = false;
-      _state = ItemDetailState.error;
+      if (_item != null) {
+        // R4: Cached detail stays visible; never clear to an error state.
+        _state = ItemDetailState.ready;
+      } else {
+        _state = ItemDetailState.error;
+      }
       notifyListeners();
     }
   }

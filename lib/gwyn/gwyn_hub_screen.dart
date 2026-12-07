@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +12,7 @@ import '../data/services/media_server_client_factory.dart';
 import '../ui/navigation/destinations.dart';
 import '../ui/widgets/navigation_layout.dart';
 import 'gwyn_catalog_rules.dart';
+import 'gwyn_resilience_cache_store.dart';
 
 /// Full-custom Gwyn Hub screen matching gwyn-ui-mockup.html:
 /// Hulu-style pill tabs + Netflix-style horizontal poster rows.
@@ -18,12 +22,20 @@ class GwynHubScreen extends StatefulWidget {
   final String libraryId;
   final String? serverId;
   final String? libraryName;
+  final MediaServerClient? client;
+  final GwynResilienceCacheStore? cacheStore;
+  final String? userId;
+  final bool showNavigationChrome;
 
   const GwynHubScreen({
     super.key,
     required this.libraryId,
     this.serverId,
     this.libraryName,
+    this.client,
+    this.cacheStore,
+    this.userId,
+    this.showNavigationChrome = true,
   });
 
   @override
@@ -36,9 +48,11 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
   static const _green = Color(0xFF34F5A5);
 
   late final MediaServerClient _client;
+  late final GwynResilienceCacheStore _cacheStore;
   String _hubTitle = '';
   bool _loading = true;
   String? _error;
+  int _loadGeneration = 0;
 
   List<AggregatedItem> _topFolders = [];
   final Map<String, List<AggregatedItem>> _childrenCache = {};
@@ -46,14 +60,23 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
   String? _selectedSubTitle;
   String? _selectedSubId;
 
+  String get _resolvedServerId {
+    final sid = widget.serverId;
+    return (sid != null && sid.isNotEmpty) ? sid : _client.baseUrl;
+  }
+
+  String get _resolvedUserId => widget.userId ?? _client.userId ?? '';
+
   @override
   void initState() {
     super.initState();
     final sid = widget.serverId;
-    _client = (sid != null && sid.isNotEmpty)
-        ? (GetIt.instance<MediaServerClientFactory>().getClientIfExists(sid) ??
-            GetIt.instance<MediaServerClient>())
-        : GetIt.instance<MediaServerClient>();
+    _client = widget.client ??
+        ((sid != null && sid.isNotEmpty)
+            ? (GetIt.instance<MediaServerClientFactory>().getClientIfExists(sid) ??
+                GetIt.instance<MediaServerClient>())
+            : GetIt.instance<MediaServerClient>());
+    _cacheStore = widget.cacheStore ?? GwynResilienceCacheStore();
     _hubTitle = widget.libraryName ?? '';
     _loadHub();
   }
@@ -61,7 +84,9 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
   @override
   void didUpdateWidget(covariant GwynHubScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.libraryId != widget.libraryId) {
+    if (oldWidget.libraryId != widget.libraryId ||
+        oldWidget.userId != widget.userId ||
+        oldWidget.serverId != widget.serverId) {
       _hubTitle = widget.libraryName ?? '';
       _selectedTab = 0;
       _selectedSubTitle = null;
@@ -72,14 +97,30 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     }
   }
 
+  String _childCacheKey(
+    String parentId, {
+    int limit = 60,
+    String sortBy = 'SortName',
+    String sortOrder = 'Ascending',
+  }) =>
+      '$parentId:$sortBy:$sortOrder:$limit';
+
   Future<List<AggregatedItem>> _fetchChildren(
     String parentId, {
     int limit = 60,
     String sortBy = 'SortName',
     String sortOrder = 'Ascending',
+    bool skipCache = false,
   }) async {
-    final key = '$parentId:$sortBy:$sortOrder:$limit';
-    if (_childrenCache.containsKey(key)) return _childrenCache[key]!;
+    final key = _childCacheKey(
+      parentId,
+      limit: limit,
+      sortBy: sortBy,
+      sortOrder: sortOrder,
+    );
+    if (!skipCache && _childrenCache.containsKey(key)) {
+      return _childrenCache[key]!;
+    }
     final res = await _client.itemsApi.getItems(
       parentId: parentId,
       recursive: false,
@@ -90,7 +131,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       enableTotalRecordCount: true,
     );
     final raw = (res['Items'] as List?) ?? const [];
-    final sid = widget.serverId ?? '';
+    final sid = _resolvedServerId;
     final list = raw
         .whereType<Map<String, dynamic>>()
         .map((m) => AggregatedItem(
@@ -100,15 +141,64 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
             ))
         .where((i) => i.id.isNotEmpty)
         .toList();
-    _childrenCache[key] = list;
-    return list;
+    // R4 guarded swap: only overwrite existing cached child list if non-empty
+    // and not shrunk below 50% of its last-good item count.
+    final prev = _childrenCache[key];
+    if (prev != null && prev.isNotEmpty) {
+      if (!gwynPassesRowCountGuard(
+        lastGoodCount: prev.length,
+        freshCount: list.length,
+      )) {
+        return prev;
+      }
+    }
+    if (list.isNotEmpty) {
+      _childrenCache[key] = list;
+    }
+    return _childrenCache[key] ?? list;
+  }
+
+  Future<void> _persistHubSnapshot() async {
+    if (_topFolders.isEmpty) return;
+    await _cacheStore.writeHub(
+      serverId: _resolvedServerId,
+      userId: _resolvedUserId,
+      libraryId: widget.libraryId,
+      snapshot: GwynHubCacheSnapshot(
+        title: _hubTitle,
+        topFolders: _topFolders,
+        childrenByKey: Map<String, List<AggregatedItem>>.from(_childrenCache),
+      ),
+    );
   }
 
   Future<void> _loadHub() async {
+    final gen = ++_loadGeneration;
     setState(() {
       _loading = true;
       _error = null;
     });
+
+    // R4 Step 1: Hydrate last-good hub payload immediately before any network call.
+    final cached = await _cacheStore.readHub(
+      serverId: _resolvedServerId,
+      userId: _resolvedUserId,
+      libraryId: widget.libraryId,
+    );
+    if (!mounted || gen != _loadGeneration) return;
+    if (cached != null && !cached.isEmpty) {
+      setState(() {
+        if (cached.title.isNotEmpty) _hubTitle = cached.title;
+        _topFolders = cached.topFolders;
+        _childrenCache
+          ..clear()
+          ..addAll(cached.childrenByKey);
+        _loading = false;
+        _error = null;
+      });
+    }
+
+    // R4 Step 2: Quiet background refresh with guarded swap.
     try {
       if (_hubTitle.isEmpty) {
         final itemRes = await _client.itemsApi.getItems(ids: [widget.libraryId], limit: 1);
@@ -117,22 +207,58 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
           _hubTitle = (itemsList.first['Name'] ?? '').toString();
         }
       }
-      final folders = await _fetchChildren(widget.libraryId, limit: 100);
-      // Preload folders for accurate counts, Britannia By Service, and Anime genre tiles
-      for (final f in folders.take(45)) {
-        await _fetchChildren(f.id, limit: 40);
+      final folders = await _fetchChildren(
+        widget.libraryId,
+        limit: 100,
+        skipCache: true,
+      );
+      if (!mounted || gen != _loadGeneration) return;
+
+      // Guarded swap: empty or <50% shrunk folder list leaves last-good intact.
+      if (folders.isEmpty ||
+          (_topFolders.isNotEmpty &&
+              !gwynPassesRowCountGuard(
+                lastGoodCount: _topFolders.length,
+                freshCount: folders.length,
+              ))) {
+        if (_topFolders.isNotEmpty) {
+          setState(() {
+            _loading = false;
+            _error = null;
+          });
+        }
+        return;
       }
-      if (!mounted) return;
+
+      // Preload folders for accurate counts, Britannia By Service, and Anime genre tiles.
+      for (final f in folders.take(45)) {
+        try {
+          await _fetchChildren(f.id, limit: 40, skipCache: true);
+        } catch (_) {
+          // Keep any cached children for this folder on partial failure.
+        }
+      }
+      if (!mounted || gen != _loadGeneration) return;
       setState(() {
         _topFolders = folders;
         _loading = false;
+        _error = null;
       });
+      unawaited(_persistHubSnapshot());
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.toString();
-        _loading = false;
-      });
+      if (!mounted || gen != _loadGeneration) return;
+      if (_topFolders.isNotEmpty) {
+        // R4: Errors never clear cached content and never show a stale/error UI.
+        setState(() {
+          _loading = false;
+          _error = null;
+        });
+      } else {
+        setState(() {
+          _error = e.toString();
+          _loading = false;
+        });
+      }
     }
   }
 
@@ -141,12 +267,50 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       _selectedSubTitle = folder.name;
       _selectedSubId = folder.id;
     });
-    await Future.wait([
-      _fetchChildren(folder.id, limit: 80, sortBy: 'CommunityRating,PremiereDate', sortOrder: 'Descending'),
-      _fetchChildren(folder.id, limit: 80, sortBy: 'DateCreated,PremiereDate', sortOrder: 'Descending'),
-      _fetchChildren(folder.id, limit: 80, sortBy: 'SortName', sortOrder: 'Ascending'),
-    ]);
+    try {
+      await Future.wait([
+        _fetchChildren(
+          folder.id,
+          limit: 80,
+          sortBy: 'CommunityRating,PremiereDate',
+          sortOrder: 'Descending',
+          skipCache: true,
+        ),
+        _fetchChildren(
+          folder.id,
+          limit: 80,
+          sortBy: 'DateCreated,PremiereDate',
+          sortOrder: 'Descending',
+          skipCache: true,
+        ),
+        _fetchChildren(
+          folder.id,
+          limit: 80,
+          sortBy: 'SortName',
+          sortOrder: 'Ascending',
+          skipCache: true,
+        ),
+      ]);
+      unawaited(_persistHubSnapshot());
+    } catch (_) {
+      // R4: keep cached subfolder rows visible on network failure.
+    }
     if (mounted) setState(() {});
+  }
+
+  Widget _posterPlaceholder(String title) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Text(
+          title,
+          textAlign: TextAlign.center,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Colors.white70, fontSize: 12),
+        ),
+      ),
+    );
   }
 
   String? _posterUrl(AggregatedItem item) {
@@ -196,29 +360,32 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     final tabs = _tabsForHub(title);
     final safeTab = _selectedTab.clamp(0, tabs.length - 1);
 
+    final content = SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(top: widget.showNavigationChrome ? 76 : 16),
+        child: _loading
+            ? const Center(child: CircularProgressIndicator(color: _green))
+            : _error != null
+                ? Center(
+                    child: Text(
+                      'Failed to load $title: $_error',
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                  )
+                : _selectedSubId != null
+                    ? _buildSubfolderDetail(title)
+                    : _buildHubMain(title, tabs, safeTab),
+      ),
+    );
     return Scaffold(
       backgroundColor: _bg,
-      body: NavigationLayout(
-        activeRoute: Destinations.libraryBrowse.replaceAll(':libraryId', widget.libraryId),
-        showBackButton: true,
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 76),
-            child: _loading
-                ? const Center(child: CircularProgressIndicator(color: _green))
-                : _error != null
-                    ? Center(
-                        child: Text(
-                          'Failed to load $title: $_error',
-                          style: const TextStyle(color: Colors.white70),
-                        ),
-                      )
-                    : _selectedSubId != null
-                        ? _buildSubfolderDetail(title)
-                        : _buildHubMain(title, tabs, safeTab),
-          ),
-        ),
-      ),
+      body: widget.showNavigationChrome
+          ? NavigationLayout(
+              activeRoute: Destinations.libraryBrowse.replaceAll(':libraryId', widget.libraryId),
+              showBackButton: true,
+              child: content,
+            )
+          : content,
     );
   }
 
@@ -246,7 +413,8 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
             ),
             const SizedBox(width: 24),
             if (tabs.length > 1)
-              Wrap(
+              Expanded(
+                child: Wrap(
                 spacing: 8,
                 children: [
                   for (int i = 0; i < tabs.length; i++)
@@ -263,6 +431,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                       onSelected: (_) => setState(() => _selectedTab = i),
                     ),
                 ],
+              ),
               ),
           ],
         ),
@@ -687,20 +856,15 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                             fit: StackFit.expand,
                             children: [
                               if (url != null)
-                                Image.network(url, fit: BoxFit.cover)
+                                CachedNetworkImage(
+                                  imageUrl: url,
+                                  fit: BoxFit.cover,
+                                  fadeInDuration: Duration.zero,
+                                  placeholder: (_, __) => _posterPlaceholder(item.name),
+                                  errorWidget: (_, __, ___) => _posterPlaceholder(item.name),
+                                )
                               else
-                                Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(8),
-                                    child: Text(
-                                      item.name,
-                                      textAlign: TextAlign.center,
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(color: Colors.white70, fontSize: 12),
-                                    ),
-                                  ),
-                                ),
+                                _posterPlaceholder(item.name),
                               Positioned(
                                 top: 6,
                                 left: 6,

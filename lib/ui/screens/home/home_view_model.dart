@@ -219,7 +219,7 @@ class HomeViewModel extends ChangeNotifier {
     // an offline home (and vice versa).
     final offline = _isOffline;
     final shape = RowDataSource.fieldShapeToken;
-    return '$_serverId|$userId|$sections|$multiServer|$merge|$blocked|offline:$offline|fields:$shape';
+    return '$_serverId|$userId|$sections|$multiServer|$merge|$blocked|fields:$shape';
   }
 
   /// Called again when the resume and next up rows refresh on their own, or
@@ -632,7 +632,11 @@ class HomeViewModel extends ChangeNotifier {
                   row.copyWith(items: withoutUnratedOrBlockedItems(row.items)),
             ];
           } else {
-            sectionRows = const <HomeRow>[];
+            // R4: never clear previously rendered/cached rows on an empty response.
+            final kept = _rowsForConfig(_rows, cfg)
+                .where((r) => !r.isLoading && r.items.isNotEmpty)
+                .toList();
+            sectionRows = kept.isNotEmpty ? kept : const <HomeRow>[];
           }
         }
         final currentConfigs = _prefs.activeHomeSectionConfigs;
@@ -651,10 +655,15 @@ class HomeViewModel extends ChangeNotifier {
               );
               if (existing == null) return freshRow;
               if (keepsPagedRow(
-                pagedDuringLoad: _rowsPagedThisLoad.contains(freshRow.id),
-                existingItemCount: existing.items.length,
-                freshItemCount: freshRow.items.length,
-              )) {
+                    pagedDuringLoad: _rowsPagedThisLoad.contains(freshRow.id),
+                    existingItemCount: existing.items.length,
+                    freshItemCount: freshRow.items.length,
+                  ) ||
+                  (!existing.isLoading &&
+                      !gwynPassesRowCountGuard(
+                        lastGoodCount: existing.items.length,
+                        freshCount: freshRow.items.length,
+                      ))) {
                 return existing;
               }
               return freshRow;

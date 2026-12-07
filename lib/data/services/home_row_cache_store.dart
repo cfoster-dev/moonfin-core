@@ -4,56 +4,52 @@ import 'dart:isolate';
 
 import 'package:path_provider/path_provider.dart';
 
+import '../../gwyn/gwyn_catalog_rules.dart';
 import '../../util/platform_detection.dart';
 import '../models/aggregated_item.dart';
 import '../models/home_row.dart';
 
-/// Persists the home rows to a single JSON file so a cold start can paint
-/// cached content immediately, then revalidate in the background.
-///
-/// Single-slot: only the last-written (server + section config) signature is
-/// kept, so switching servers or changing the home layout invalidates it on the
-/// next read. All operations are best-effort and never throw to the caller.
+/// Persists home rows per cache key (server + userId + section config) so a
+/// cold start can paint last-good content immediately and offline/profile
+/// switches never overwrite another profile's cached home rows.
 class HomeRowCacheStore {
-  static const _fileName = 'home_rows_cache.json';
+  final Future<Directory> Function()? _directoryProvider;
 
-  static const _maxAge = Duration(days: 3);
+  HomeRowCacheStore({
+    Future<Directory> Function()? directoryProvider,
+  }) : _directoryProvider = directoryProvider;
 
-  /// Rows whose items are only true for the minutes they describe. Replaying
-  /// them from disk paints programs that already ended.
+  /// Rows whose items are only true for the minutes they describe.
   static bool isTimeBound(HomeRowType rowType) =>
       rowType == HomeRowType.liveTvOnNow;
 
-  Future<File> _file() async {
-    final dir = PlatformDetection.isAppleTV
-        ? await getApplicationCacheDirectory()
-        : await getApplicationSupportDirectory();
-    return File('${dir.path}/$_fileName');
+  Future<File> _fileForKey(String cacheKey) async {
+    final override = _directoryProvider;
+    final dir = override != null
+        ? await override()
+        : (PlatformDetection.isAppleTV
+              ? await getApplicationCacheDirectory()
+              : await getApplicationSupportDirectory());
+    final hash = gwynStableHashHex(cacheKey);
+    return File('${dir.path}/home_rows_cache_$hash.json');
   }
 
   /// Returns the cached rows for [cacheKey], or null on any miss (no file,
-  /// signature mismatch, too old, corrupt, or empty).
+  /// signature mismatch, corrupt, or empty). Never expires by age (R4).
   Future<List<HomeRow>?> read(String cacheKey) async {
     try {
-      final file = await _file();
+      final file = await _fileForKey(cacheKey);
       if (!file.existsSync()) return null;
       final raw = await file.readAsString();
-      // The cache file can be hundreds of KB; keep JSON off the UI isolate.
       final decoded = await Isolate.run(() => jsonDecode(raw));
       if (decoded is! Map<String, dynamic>) return null;
       if (decoded['key'] != cacheKey) return null;
-      final savedAt = decoded['savedAt'];
-      if (savedAt is int) {
-        final age = DateTime.now().millisecondsSinceEpoch - savedAt;
-        if (age < 0 || age > _maxAge.inMilliseconds) return null;
-      }
       final rawRows = decoded['rows'];
       if (rawRows is! List) return null;
       final rows = <HomeRow>[];
       for (final raw in rawRows) {
         if (raw is! Map) continue;
         final row = _rowFromJson(raw.cast<String, dynamic>());
-        // Drop time-bound rows a build before this one may have written.
         if (row != null && !isTimeBound(row.rowType)) rows.add(row);
       }
       return rows.isEmpty ? null : rows;
@@ -64,12 +60,8 @@ class HomeRowCacheStore {
 
   Future<void> _lastWrite = Future.value();
 
-  /// Persists the populated, non-placeholder rows under [cacheKey]. With none
-  /// to save, the rows already saved for that key are dropped, or every cold
-  /// start would paint them again until they aged out.
-  ///
-  /// Writes land in the order they were asked for, so an older set of rows
-  /// that took longer to encode never lands on top of a newer one.
+  /// Persists the populated, non-placeholder rows under [cacheKey].
+  /// R4: an empty list never clears an existing last-good cache.
   Future<void> write(String cacheKey, List<HomeRow> rows) {
     final serializable = rows
         .where(
@@ -78,29 +70,23 @@ class HomeRowCacheStore {
         .map(_rowToJson)
         .toList(growable: false);
     if (serializable.isEmpty) {
-      return _lastWrite = _lastWrite.then((_) => _clear(cacheKey));
+      return Future.value();
     }
     final envelope = {
       'key': cacheKey,
       'savedAt': DateTime.now().millisecondsSinceEpoch,
       'rows': serializable,
     };
-    return _lastWrite = _lastWrite.then((_) => _writeEnvelope(envelope));
+    return _lastWrite = _lastWrite.then((_) => _writeEnvelope(cacheKey, envelope));
   }
 
-  /// Rows saved under another key, such as the online home while offline,
-  /// stay put.
-  Future<void> _clear(String cacheKey) async {
-    try {
-      if (await read(cacheKey) == null) return;
-      await (await _file()).delete();
-    } catch (_) {}
-  }
-
-  Future<void> _writeEnvelope(Map<String, Object> envelope) async {
+  Future<void> _writeEnvelope(
+    String cacheKey,
+    Map<String, Object> envelope,
+  ) async {
     try {
       final payload = await Isolate.run(() => jsonEncode(envelope));
-      final file = await _file();
+      final file = await _fileForKey(cacheKey);
       await file.writeAsString(payload, flush: true);
     } catch (_) {}
   }

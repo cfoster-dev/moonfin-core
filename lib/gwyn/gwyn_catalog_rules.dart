@@ -596,3 +596,25 @@ List<GwynHomeRowSpec> gwynHomeRowSpecsForProfile({required bool isKatie}) {
     ),
   ];
 }
+
+/// Client R4 guard: rejects empty payloads and any row that shrinks below 50%
+/// of its last-good item count (`freshCount * 2 < lastGoodCount`).
+bool gwynPassesRowCountGuard({
+  required int lastGoodCount,
+  required int freshCount,
+}) {
+  if (freshCount <= 0) return false;
+  if (lastGoodCount <= 0) return true;
+  return freshCount * 2 >= lastGoodCount;
+}
+
+/// Deterministic 64-bit FNV-1a hex digest for collision-free cache filenames.
+String gwynStableHashHex(String input) {
+  var hash = 0xcbf29ce484222325;
+  const prime = 0x100000001b3;
+  for (final codeUnit in input.codeUnits) {
+    hash ^= codeUnit;
+    hash = (hash * prime) & 0xffffffffffffffff;
+  }
+  return hash.toRadixString(16).padLeft(16, '0');
+}
