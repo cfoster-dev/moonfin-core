@@ -258,32 +258,38 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
         return;
       }
 
-      // Full folder preloads (limit 200) for accurate counts, Britannia strict-GB, and Anime genre tiles.
-      for (final f in folders.take(75)) {
-        try {
-          final kids = await _fetchChildren(f.id, limit: 200, skipCache: true);
-          // C5/C6: Anime/Movies/Series expose Spotlight/Genres/Decades at level 1 and genre folders at level 2.
-          final fn = f.name.trim().toLowerCase();
-          if (fn == 'genres' || fn == 'spotlight' || fn == 'decades') {
-            for (final sub in kids.take(80)) {
-              final st = (sub.type ?? '').toLowerCase();
-              if (st == 'folder' || st == 'collectionfolder' || st == 'boxset') {
-                try {
-                  await _fetchChildren(sub.id, limit: 200, skipCache: true);
-                } catch (_) {}
-              }
-            }
-          }
-        } catch (_) {
-          // Keep any cached children for this folder on partial failure.
-        }
-      }
-      if (!mounted || gen != _loadGeneration) return;
+      // Render top folders immediately without waiting on 80-folder preloads.
       setState(() {
         _topFolders = folders;
         _loading = false;
         _error = null;
       });
+
+      // Full folder preloads (limit 200) in parallel for Britannia strict-GB & Anime 66-genre artwork tiles.
+      await Future.wait(
+        folders.take(75).map((f) async {
+          try {
+            final kids = await _fetchChildren(f.id, limit: 200, skipCache: true);
+            final fn = f.name.trim().toLowerCase();
+            if (fn == 'genres' || fn == 'spotlight' || fn == 'decades') {
+              await Future.wait(
+                kids.take(80).map((sub) async {
+                  final st = (sub.type ?? '').toLowerCase();
+                  if (st == 'folder' || st == 'collectionfolder' || st == 'boxset') {
+                    try {
+                      await _fetchChildren(sub.id, limit: 200, skipCache: true);
+                    } catch (_) {}
+                  }
+                }),
+              );
+            }
+          } catch (_) {
+            // Keep any cached children for this folder on partial failure.
+          }
+        }),
+      );
+      if (!mounted || gen != _loadGeneration) return;
+      setState(() {});
       unawaited(_persistHubSnapshot());
     } catch (e) {
       if (!mounted || gen != _loadGeneration) return;
