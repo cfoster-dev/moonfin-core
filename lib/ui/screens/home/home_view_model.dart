@@ -677,6 +677,14 @@ class HomeViewModel extends ChangeNotifier {
             _emptySectionIds.remove(placeholder.id);
           }
         }
+        if (!failed && loadedRows.isEmpty) {
+          final keptInMemory = _rowsForConfig(_rows, cfg)
+              .where((r) => !r.isLoading && r.items.isNotEmpty)
+              .toList();
+          if (keptInMemory.isNotEmpty) {
+            return; // E3: keep in-memory Home rows when refresh succeeds with empty results.
+          }
+        }
         final loadedIds = loadedRows.map((r) => r.id).toSet();
         // Find the row that immediately follows this section's placeholder /
         // existing rows, so we can re-anchor after removals.

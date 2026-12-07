@@ -645,9 +645,10 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     final loaded = _flatFolderCache();
     final resolved = resolveAnimeGenreTiles(_topFolders, loaded);
     debugPrint(
-      'ANIME_RECONCILE: visible=${resolved.visible.length} hidden=${resolved.hidden.length} '
-      'tiles_missing_folder=${resolved.tilesWithoutServerFolder.length} '
-      'folders_without_tile=${resolved.serverFoldersWithoutTile.length}',
+      'ANIME_RECONCILE: visible(${resolved.visible.length})=[${resolved.visible.map((e) => "${e.folder.name}:${e.count}").join(", ")}] '
+      'hidden(${resolved.hidden.length})=[${resolved.hidden.join(", ")}] '
+      'tiles_missing_folder(${resolved.tilesWithoutServerFolder.length})=[${resolved.tilesWithoutServerFolder.join(", ")}] '
+      'folders_without_tile(${resolved.serverFoldersWithoutTile.length})=[${resolved.serverFoldersWithoutTile.join(", ")}]',
     );
     if (resolved.visible.isEmpty) return const SizedBox.shrink();
     return Column(
@@ -849,6 +850,14 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       for (final fid in folderIds)
         ...(_childrenCache['$fid:CommunityRating,PremiereDate:Descending:10:Series'] ?? const []),
     ];
+    if (isChannel) {
+      debugPrint(
+        'CHANNEL_TOP10_SOURCE:$topicName:movieQuery=${channelMovieItems.length},'
+        'seriesQuery=${channelSeriesItems.length},'
+        'fallbackMovies=${channelMovieItems.isEmpty},'
+        'fallbackSeries=${channelSeriesItems.isEmpty}',
+      );
+    }
     final channelRows = isChannel
         ? buildChannelTop10RowsFromQueries(
             movieItems: channelMovieItems.isNotEmpty ? channelMovieItems : ratingItems,

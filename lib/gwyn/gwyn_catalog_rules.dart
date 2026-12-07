@@ -540,7 +540,7 @@ class GwynHomeRowSpec {
 }
 
 List<GwynHomeRowSpec> gwynHomeRowSpecsForProfile({required bool isKatie}) {
-  const base = [
+  const trending = [
     GwynHomeRowSpec(
       id: 'gwyn_trending_movies',
       title: 'Trending Movies',
@@ -557,27 +557,32 @@ List<GwynHomeRowSpec> gwynHomeRowSpecsForProfile({required bool isKatie}) {
       sortBy: 'CommunityRating,PremiereDate',
       sortOrder: 'Descending',
     ),
-    GwynHomeRowSpec(
-      id: 'gwyn_new_movies',
-      title: 'New Movies',
-      libraryHint: 'movies',
-      includeItemType: 'Movie',
-      sortBy: 'DateCreated,PremiereDate',
-      sortOrder: 'Descending',
-    ),
-    GwynHomeRowSpec(
-      id: 'gwyn_new_series',
-      title: 'New Series',
-      libraryHint: 'series',
-      includeItemType: 'Series',
-      sortBy: 'DateCreated,PremiereDate',
-      sortOrder: 'Descending',
-    ),
   ];
-  if (!isKatie) return base;
+  if (!isKatie) {
+    return const [
+      ...trending,
+      GwynHomeRowSpec(
+        id: 'gwyn_new_movies',
+        title: 'New Movies',
+        libraryHint: 'movies',
+        includeItemType: 'Movie',
+        sortBy: 'DateCreated,PremiereDate',
+        sortOrder: 'Descending',
+      ),
+      GwynHomeRowSpec(
+        id: 'gwyn_new_series',
+        title: 'New Series',
+        libraryHint: 'series',
+        includeItemType: 'Series',
+        sortBy: 'DateCreated,PremiereDate',
+        sortOrder: 'Descending',
+      ),
+    ];
+  }
 
+  // K1: Katie = Continue Watching + 11 locked rows (no New Movies / New Series).
   return const [
-    ...base,
+    ...trending,
     GwynHomeRowSpec(
       id: 'gwyn_british_series',
       title: 'British Series',

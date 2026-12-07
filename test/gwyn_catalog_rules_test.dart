@@ -127,7 +127,7 @@ void main() {
     final katie = gwynHomeRowSpecsForProfile(isKatie: true);
     expect(chris.length, 4); // + Continue Watching = 5
     expect(chris.any((s) => s.libraryHint == 'awen' || s.libraryHint == 'britannia' || s.libraryHint == 'documentaries'), isFalse);
-    expect(katie.length, 13); // + Continue Watching = 14
+    expect(katie.length, 11); // + Continue Watching = 12
     expect(katie.any((s) => s.title == 'Gaia'), isTrue);
     expect(katie.any((s) => s.title.contains('(from Awen)')), isFalse);
   });
