@@ -145,6 +145,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       sortOrder: sortOrder,
       startIndex: 0,
       limit: limit,
+      fields: 'ProductionLocations,Studios,Tags,Genres,Overview',
       enableTotalRecordCount: true,
     );
     final raw = (res['Items'] as List?) ?? const [];
@@ -265,21 +266,34 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
         _error = null;
       });
 
-      // Full folder preloads (limit 200) in parallel for Britannia strict-GB & Anime 66-genre artwork tiles.
+      // Full folder preloads (limit 200) in parallel for Britannia strict-GB, Documentaries sub-topics, & Anime 66-genre artwork tiles.
       await Future.wait(
         folders.take(75).map((f) async {
           try {
             final kids = await _fetchChildren(f.id, limit: 200, skipCache: true);
             final fn = f.name.trim().toLowerCase();
-            if (fn == 'genres' || fn == 'spotlight' || fn == 'decades') {
+            if (fn == 'genres' ||
+                fn == 'spotlight' ||
+                fn == 'decades' ||
+                fn == 'by service' ||
+                fn == "katie's topics" ||
+                fn == 'general') {
+              final collapsedIds = _collapsedChannelFolderIds[fn] ?? [f.id];
               await Future.wait(
-                kids.take(80).map((sub) async {
-                  final st = (sub.type ?? '').toLowerCase();
-                  if (st == 'folder' || st == 'collectionfolder' || st == 'boxset') {
-                    try {
-                      await _fetchChildren(sub.id, limit: 200, skipCache: true);
-                    } catch (_) {}
-                  }
+                collapsedIds.map((fid) async {
+                  final fKids = fid == f.id
+                      ? kids
+                      : await _fetchChildren(fid, limit: 200, skipCache: true);
+                  await Future.wait(
+                    fKids.take(80).map((sub) async {
+                      final st = (sub.type ?? '').toLowerCase();
+                      if (st == 'folder' || st == 'collectionfolder' || st == 'boxset') {
+                        try {
+                          await _fetchChildren(sub.id, limit: 200, skipCache: true);
+                        } catch (_) {}
+                      }
+                    }),
+                  );
                 }),
               );
             }
@@ -495,9 +509,11 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
         if (isDocs || isAwen) ...[
           Builder(
             builder: (_) {
-              final topics = isAwen ? gwynOrderAwenTopics(_topFolders) : _topFolders;
+              final topics = isAwen ? gwynOrderAwenTopics(_topFolders) : _flattenedDocsTopics();
               if (isAwen) {
                 debugPrint('AWEN_TOPICS:${topics.length}|${topics.map((t) => t.name).join(", ")}');
+              } else {
+                debugPrint('DOCS_TOPICS:${topics.length}|${topics.map((t) => t.name).join(", ")}');
               }
               return _buildTileGrid(
                 topics,
@@ -575,9 +591,65 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     return out;
   }
 
+  List<AggregatedItem> _flattenedDocsTopics() {
+    final out = <AggregatedItem>[];
+    final seenNames = <String>{};
+    for (final f in _topFolders) {
+      final kids = _childrenCache['${f.id}:SortName:Ascending:200'] ??
+          _childrenCache['${f.id}:SortName:Ascending:40'] ??
+          const <AggregatedItem>[];
+      final folderKids = kids.where((k) {
+        final t = (k.type ?? '').toLowerCase();
+        return t == 'folder' || t == 'collectionfolder' || t == 'boxset';
+      }).toList();
+      if (folderKids.isNotEmpty) {
+        for (final sub in folderKids) {
+          final ln = sub.name.trim().toLowerCase();
+          if (seenNames.add(ln)) out.add(sub);
+        }
+      } else {
+        final ln = f.name.trim().toLowerCase();
+        if (seenNames.add(ln)) out.add(f);
+      }
+    }
+    return out;
+  }
+
+  (List<AggregatedItem>, Map<String, List<AggregatedItem>>) _britanniaFlattened() {
+    final folders = <AggregatedItem>[];
+    final cache = <String, List<AggregatedItem>>{};
+    for (final top in _topFolders) {
+      final topName = top.name.trim().toLowerCase();
+      final collapsedIds = _collapsedChannelFolderIds[topName] ?? [top.id];
+      var hadSubfolders = false;
+      for (final cid in collapsedIds) {
+        final topKids = _childrenCache['$cid:SortName:Ascending:200'] ??
+            _childrenCache['$cid:SortName:Ascending:40'];
+        if (topKids == null) continue;
+        for (final sub in topKids) {
+          final st = (sub.type ?? '').toLowerCase();
+          if (st == 'folder' || st == 'collectionfolder' || st == 'boxset') {
+            hadSubfolders = true;
+            folders.add(sub);
+            final subKids = _childrenCache['${sub.id}:SortName:Ascending:200'] ??
+                _childrenCache['${sub.id}:SortName:Ascending:40'];
+            if (subKids != null) cache[sub.id] = subKids;
+          }
+        }
+      }
+      if (!hadSubfolders) {
+        folders.add(top);
+        final kids = _childrenCache['${top.id}:SortName:Ascending:200'] ??
+            _childrenCache['${top.id}:SortName:Ascending:40'];
+        if (kids != null) cache[top.id] = kids;
+      }
+    }
+    return (folders, cache);
+  }
+
   Widget _buildBritanniaBody(String tab) {
-    final loaded = _flatFolderCache();
-    final serviceGroups = buildBritanniaServiceGroups(_topFolders, loaded);
+    final (britFolders, loaded) = _britanniaFlattened();
+    final serviceGroups = buildBritanniaServiceGroups(britFolders, loaded);
 
     if (tab == 'By Service') {
       if (serviceGroups.isEmpty) {
@@ -641,7 +713,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       );
     }
 
-    final nonDocFolders = _topFolders
+    final nonDocFolders = britFolders
         .where((f) => !f.name.toLowerCase().contains('documentar'))
         .toList();
     if (tab == 'Series' || tab == 'Movies') {

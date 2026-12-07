@@ -2229,6 +2229,10 @@ class PluginSyncService extends ChangeNotifier {
 
   /// Applies one table-driven field from an incoming profile.
   void _applySyncedField(Map<String, dynamic> data, SyncedField field) {
+    if (field.pref == UserPreferences.mergeContinueWatchingNextUp) {
+      _storeSynced(UserPreferences.mergeContinueWatchingNextUp, false);
+      return;
+    }
     switch (field.codec) {
       case SyncCodec.boolean:
         _applyBool(data, field.serverKey, field.pref as Preference<bool>);
@@ -2690,27 +2694,9 @@ class PluginSyncService extends ChangeNotifier {
   }
 
   void _applyMediaBarMode(Map<String, dynamic> data) {
-    final modeFromServer = _readString(data, 'mediaBarMode');
-    if (modeFromServer != null && modeFromServer.trim().isNotEmpty) {
-      final normalized = UserPreferences.normalizeMediaBarMode(modeFromServer);
-      _storeSynced(UserPreferences.mediaBarMode, normalized);
-      _storeSynced(
-        UserPreferences.mediaBarEnabled,
-        UserPreferences.isMediaBarModeEnabled(normalized),
-      );
-      return;
-    }
-
-    final legacyEnabled = _readBool(data, 'mediaBarEnabled');
-    if (legacyEnabled != null) {
-      _storeSynced(UserPreferences.mediaBarEnabled, legacyEnabled);
-      _storeSynced(
-        UserPreferences.mediaBarMode,
-        legacyEnabled
-            ? UserPreferences.mediaBarModeMoonfin
-            : UserPreferences.mediaBarModeOff,
-      );
-    }
+    // Gwyn C2: Spotlight MediaBar is locked off for all Gwyn profiles.
+    _storeSynced(UserPreferences.mediaBarMode, UserPreferences.mediaBarModeOff);
+    _storeSynced(UserPreferences.mediaBarEnabled, false);
   }
 
   // The Moonbase dashboard stores a few rating source keys in camelCase while
