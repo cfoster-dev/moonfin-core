@@ -31,6 +31,7 @@ import '../../widgets/allow_self_signed_dialog.dart';
 import '../../widgets/login_scaffold.dart';
 import '../../widgets/overlay_sheet.dart';
 import '../../widgets/server_type_icon.dart';
+import '../../../gwyn/gwyn_catalog_rules.dart';
 import 'add_server_dialog.dart';
 
 final _kAccent = AppColorScheme.accent;
@@ -794,7 +795,7 @@ class _ServerSelectScreenState extends State<ServerSelectScreen> {
     if (_isAddDialogOpen) return;
     _isAddDialogOpen = true;
     _diagnosticsAfterDialog = null;
-    final defaultAddress = _webDefaultServerUrl;
+    final defaultAddress = _webDefaultServerUrl ?? gwynServerPrefillUrl;
     _addressController.text = defaultAddress ?? '';
     _addressController.selection = TextSelection.collapsed(
       offset: _addressController.text.length,

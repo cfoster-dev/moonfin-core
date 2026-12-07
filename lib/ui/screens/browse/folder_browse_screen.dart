@@ -5,6 +5,7 @@ import 'package:moonfin_design/moonfin_design.dart';
 import 'package:server_core/server_core.dart';
 
 import '../../../data/models/aggregated_item.dart';
+import '../../../gwyn/gwyn_catalog_rules.dart';
 import '../../../data/services/media_server_client_factory.dart';
 import '../../../data/viewmodels/folder_browse_view_model.dart';
 import '../../../preference/user_preferences.dart';
@@ -332,7 +333,7 @@ class _FolderBrowseScreenState extends State<FolderBrowseScreen> {
           ),
         );
       case FolderBrowseState.ready:
-        return _buildGrid();
+        return _buildGwynBodyWithSections();
     }
   }
 
@@ -353,6 +354,192 @@ class _FolderBrowseScreenState extends State<FolderBrowseScreen> {
     }
     _minAspectRatio = minAspectRatio;
     _anySubtitles = anySubtitles;
+  }
+
+
+  Widget _buildGwynBodyWithSections() {
+    final folderName = _vm.breadcrumbs.isNotEmpty
+        ? _vm.breadcrumbs.last.name
+        : '';
+    final inBrowse = _vm.breadcrumbs.any((b) => b.name == 'Browse');
+    final inAnime = _vm.breadcrumbs.any((b) => b.name == 'Anime');
+    final displayItems = inBrowse
+        ? filterBrowseMinItems(_vm.items)
+        : _vm.items;
+
+    final docRows = buildDocumentariesSubTopicRows(folderName, displayItems);
+    final channelRows = gwynStreamingChannelNames.contains(folderName)
+        ? buildChannelTop10Rows(displayItems)
+        : const <GwynTopicRow>[];
+    final extraRows = [...channelRows, ...docRows];
+
+    if (extraRows.isEmpty && !inAnime) {
+      return _buildGrid();
+    }
+
+    return CustomScrollView(
+      controller: _scrollController,
+      slivers: [
+        if (inAnime)
+          SliverToBoxAdapter(
+            child: _buildAnimeGenreTilesSection(),
+          ),
+        for (final row in extraRows)
+          SliverToBoxAdapter(
+            child: _buildGwynHorizontalRow(row.title, row.items, inAnime: inAnime),
+          ),
+        SliverFillRemaining(
+          child: _buildGrid(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAnimeGenreTilesSection() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Anime Genres',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 68,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: gwynAnimeTileGenres.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, i) {
+                final genre = gwynAnimeTileGenres[i];
+                return InkWell(
+                  onTap: () {
+                    final match = _vm.items.where(
+                      (it) => it.name.toLowerCase() == genre.toLowerCase(),
+                    );
+                    if (match.isNotEmpty) {
+                      context.push(
+                        Destinations.folder(match.first.id, serverId: widget.serverId),
+                      );
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    width: 148,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1A252A),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0x5534F5A5)),
+                    ),
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      genre,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGwynHorizontalRow(
+    String title,
+    List<AggregatedItem> items, {
+    bool inAnime = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$title (${items.length})',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 128,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: items.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, idx) {
+                final item = items[idx];
+                final badge = gwynTypeBadgeLabel(item, inAnimeHub: inAnime);
+                return InkWell(
+                  onTap: () => context.push(
+                    Destinations.itemOrPhoto(item.id, serverId: item.serverId, type: item.type, channelId: item.channelId),
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    width: 150,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1A252A),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0x3334F5A5)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF141D21),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: const Color(0x8834F5A5)),
+                          ),
+                          child: Text(
+                            badge,
+                            style: const TextStyle(
+                              color: Color(0xFF34F5A5),
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          item.name,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildGrid() {

@@ -1305,12 +1305,39 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
     );
   }
 
+  Widget _gwynWordmark() => Container(
+        margin: const EdgeInsets.only(right: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: const Color(0xFF141D21),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0x8834F5A5), width: 1.2),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.brightness_3, size: 13, color: Color(0xFF34F5A5)),
+            SizedBox(width: 5),
+            Text(
+              'GWYN',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.4,
+              ),
+            ),
+          ],
+        ),
+      );
+
   Widget _buildStart({bool avatar = true}) {
     return FocusTraversalOrder(
       order: const NumericFocusOrder(0),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+        _gwynWordmark(),
           if (_showAvatar && avatar) _buildAvatar(),
           if (_showBackArrow) ...[
             if (_showAvatar && avatar) const SizedBox(width: 8),

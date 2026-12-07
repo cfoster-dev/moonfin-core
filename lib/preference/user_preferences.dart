@@ -497,7 +497,7 @@ class UserPreferences extends ChangeNotifier {
     final serverSubtitle = config.subtitleLanguagePreference;
     final subToSet = (serverSubtitle != null && serverSubtitle.isNotEmpty)
         ? serverSubtitle.toLowerCase()
-        : sysIso3; // fallback to system language
+        : (sysIso3.isNotEmpty ? sysIso3 : 'eng'); // English default
     _setIfMissing(defaultSubtitleLanguage, subToSet);
 
     // subtitleMode

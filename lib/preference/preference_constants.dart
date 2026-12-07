@@ -997,7 +997,7 @@ enum SortDirection {
 enum SeerrBadgeStyle { badge, banner }
 
 enum ExternalRowSortBy {
-  none('Default (List Order)'),
+  none('Default'),
   name('Name'),
   releaseDate('Release Date'),
   rating('Rating'),
