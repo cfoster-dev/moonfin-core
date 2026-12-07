@@ -261,7 +261,19 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       // Full folder preloads (limit 200) for accurate counts, Britannia strict-GB, and Anime genre tiles.
       for (final f in folders.take(75)) {
         try {
-          await _fetchChildren(f.id, limit: 200, skipCache: true);
+          final kids = await _fetchChildren(f.id, limit: 200, skipCache: true);
+          // C5/C6: Anime/Movies/Series expose Spotlight/Genres/Decades at level 1 and genre folders at level 2.
+          final fn = f.name.trim().toLowerCase();
+          if (fn == 'genres' || fn == 'spotlight' || fn == 'decades') {
+            for (final sub in kids.take(80)) {
+              final st = (sub.type ?? '').toLowerCase();
+              if (st == 'folder' || st == 'collectionfolder' || st == 'boxset') {
+                try {
+                  await _fetchChildren(sub.id, limit: 200, skipCache: true);
+                } catch (_) {}
+              }
+            }
+          }
         } catch (_) {
           // Keep any cached children for this folder on partial failure.
         }
@@ -374,6 +386,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     final lower = title.toLowerCase();
     if (lower.contains('channel')) return const ['Channels'];
     if (lower.contains('anime')) return const ['Spotlight', 'Genres', 'Decades'];
+    if (lower.contains('collection')) return const ['Collections'];
     if (lower.contains('doc')) return const ['Topics'];
     if (lower.contains('brit')) return const ['Overview', 'By Service', 'Series', 'Movies'];
     if (lower.contains('awen')) return const ['Topics'];
@@ -424,6 +437,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     final isDocs = lower.contains('doc');
     final isAwen = lower.contains('awen');
     final isBrit = lower.contains('brit');
+    final isCollections = lower.contains('collection');
 
     return ListView(
       key: PageStorageKey('gwyn_hub_${widget.libraryId}_tab_$safeTab'),
@@ -499,8 +513,12 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
           _buildAnimeTabRows(tabs[safeTab]),
         ],
 
+        // Collections Hub: boxset / collection tiles
+        if (isCollections)
+          _buildTileGrid(_topFolders, subtitle: 'Collection'),
+
         // Movies / Series Hubs: Spotlight / Genres / Decades / Browse
-        if (!isChannels && !isDocs && !isAwen && !isBrit && !isAnime)
+        if (!isChannels && !isDocs && !isAwen && !isBrit && !isAnime && !isCollections)
           _buildMoviesSeriesBody(tabs[safeTab]),
       ],
     );
@@ -641,9 +659,40 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     );
   }
 
+  List<AggregatedItem> _animeFoldersForScope(String? scopeLower) {
+    final out = <AggregatedItem>[];
+    final seen = <String>{};
+    for (final f in _topFolders) {
+      final fn = f.name.trim().toLowerCase();
+      final matchesScope = scopeLower == null || fn == scopeLower;
+      if (!matchesScope && scopeLower != null) continue;
+      final kids = _childrenCache['${f.id}:SortName:Ascending:200'] ?? const [];
+      for (final k in kids) {
+        final kt = (k.type ?? '').toLowerCase();
+        if (kt == 'folder' || kt == 'collectionfolder' || kt == 'boxset') {
+          if (seen.add(k.name.trim().toLowerCase())) out.add(k);
+        }
+      }
+      if (kids.every((k) {
+        final kt = (k.type ?? '').toLowerCase();
+        return kt != 'folder' && kt != 'collectionfolder' && kt != 'boxset';
+      })) {
+        if (seen.add(fn)) out.add(f);
+      }
+    }
+    return out;
+  }
+
   Widget _buildAnimeGenreTiles() {
     final loaded = _flatFolderCache();
-    final resolved = resolveAnimeGenreTiles(_topFolders, loaded);
+    final genreFolders = _animeFoldersForScope('genres');
+    final sourceFolders = genreFolders.isNotEmpty ? genreFolders : _topFolders;
+    for (final f in sourceFolders) {
+      final kids = _childrenCache['${f.id}:SortName:Ascending:200'] ??
+          _childrenCache['${f.id}:SortName:Ascending:40'];
+      if (kids != null) loaded[f.id] = kids;
+    }
+    final resolved = resolveAnimeGenreTiles(sourceFolders, loaded);
     debugPrint(
       'ANIME_RECONCILE: visible(${resolved.visible.length})=[${resolved.visible.map((e) => "${e.folder.name}:${e.count}").join(", ")}] '
       'hidden(${resolved.hidden.length})=[${resolved.hidden.join(", ")}] '
@@ -743,14 +792,13 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
 
   Widget _buildAnimeTabRows(String tab) {
     final loaded = _flatFolderCache();
-    final filteredFolders = _topFolders.where((f) {
-      final n = f.name.toLowerCase();
-      if (tab == 'Decades') return n.contains('decade') || RegExp(r'\d{4}').hasMatch(n);
-      if (tab == 'Genres') {
-        return !n.contains('spotlight') && !n.contains('trending') && !n.contains('decade');
-      }
-      return true;
-    }).toList();
+    final scoped = _animeFoldersForScope(tab.toLowerCase());
+    final filteredFolders = scoped.isNotEmpty ? scoped : _animeFoldersForScope(null);
+    for (final f in filteredFolders) {
+      final kids = _childrenCache['${f.id}:SortName:Ascending:200'] ??
+          _childrenCache['${f.id}:SortName:Ascending:40'];
+      if (kids != null) loaded[f.id] = kids;
+    }
     if (filteredFolders.isEmpty) {
       debugPrint('UNMAPPED_TAB:Anime:$tab');
       return const SizedBox.shrink();
@@ -820,12 +868,17 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     final topicName = _selectedSubTitle ?? '';
     final folderIds = _collapsedChannelFolderIds[topicName.trim().toLowerCase()] ?? [sid];
 
-    final alphaItems = <AggregatedItem>[
+    List<AggregatedItem> dedupe(Iterable<AggregatedItem> src) {
+      final seen = <String>{};
+      return [for (final i in src) if (seen.add(i.id)) i];
+    }
+
+    final alphaItems = dedupe([
       for (final fid in folderIds)
         ...(_childrenCache['$fid:SortName:Ascending:200'] ??
             _childrenCache['$fid:SortName:Ascending:80'] ??
             const []),
-    ];
+    ]);
     final ratingItems = <AggregatedItem>[
       for (final fid in folderIds)
         ...(_childrenCache['$fid:CommunityRating,PremiereDate:Descending:80'] ?? const []),
@@ -842,14 +895,14 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
 
     final isChannel = hubTitle.toLowerCase().contains('channel') ||
         gwynStreamingChannelNames.contains(topicName);
-    final channelMovieItems = <AggregatedItem>[
+    final channelMovieItems = dedupe([
       for (final fid in folderIds)
         ...(_childrenCache['$fid:CommunityRating,PremiereDate:Descending:10:Movie'] ?? const []),
-    ];
-    final channelSeriesItems = <AggregatedItem>[
+    ]);
+    final channelSeriesItems = dedupe([
       for (final fid in folderIds)
         ...(_childrenCache['$fid:CommunityRating,PremiereDate:Descending:10:Series'] ?? const []),
-    ];
+    ]);
     if (isChannel) {
       debugPrint(
         'CHANNEL_TOP10_SOURCE:$topicName:movieQuery=${channelMovieItems.length},'

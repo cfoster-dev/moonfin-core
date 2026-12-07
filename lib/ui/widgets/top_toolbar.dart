@@ -433,7 +433,15 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
 
   List<GwynCollapsedHub> get _collapsedHubs {
     final visible = librariesForNav(_libraries, _showLiveTvButton, hideLiveTv: _kidsMode);
-    return gwynCollapseNavLibraries(visible);
+    final combined = [
+      ...visible,
+      for (final lib in _libraries)
+        if (!_kidsMode &&
+            lib.collectionType.toLowerCase() == 'boxsets' &&
+            !visible.any((v) => v.id == lib.id))
+          lib,
+    ];
+    return gwynCollapseNavLibraries(combined);
   }
 
   List<AggregatedLibrary> get _navLibraries =>
