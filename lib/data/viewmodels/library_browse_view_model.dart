@@ -2246,8 +2246,7 @@ class LibraryBrowseViewModel extends ChangeNotifier {
   /// One level of the library's own folders at a time. Home videos and untyped
   /// libraries start in it, everything else starts flat.
   bool get folderView =>
-      canFolderView &&
-      (_folderViewChoice ?? (isHomeVideosLibrary || isMixedContentLibrary));
+      canFolderView && (_folderViewChoice ?? false);
 
   Future<void> setFolderView(bool value) async {
     if (value == folderView) return;

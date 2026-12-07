@@ -2162,9 +2162,7 @@ class UserPreferences extends ChangeNotifier {
 
   static final visualTheme = EnumPreference(
     key: 'app_theme_id',
-    defaultValue: PlatformDetection.isApple || PlatformDetection.isAppleTV
-        ? VisualThemeId.glass
-        : VisualThemeId.moonfin,
+    defaultValue: VisualThemeId.moonfin,
     values: VisualThemeId.values,
   );
 
@@ -2496,17 +2494,17 @@ class UserPreferences extends ChangeNotifier {
 
   static final showShuffleButton = Preference(
     key: 'pref_show_shuffle_button',
-    defaultValue: true,
+    defaultValue: false,
   );
 
   static final showGenresButton = Preference(
     key: 'pref_show_genres_button',
-    defaultValue: true,
+    defaultValue: false,
   );
 
   static final showFavoritesButton = Preference(
     key: 'pref_show_favorites_button',
-    defaultValue: true,
+    defaultValue: false,
   );
 
   static final showLiveTvButton = Preference(
@@ -2536,7 +2534,7 @@ class UserPreferences extends ChangeNotifier {
 
   static final showLibrariesIndividually = Preference(
     key: 'pref_show_libraries_individually',
-    defaultValue: false,
+    defaultValue: true,
   );
 
   static final navbarAlwaysExpanded = Preference(
@@ -2681,7 +2679,7 @@ class UserPreferences extends ChangeNotifier {
 
   static final groupItemsIntoCollections = Preference(
     key: 'pref_group_items_into_collections',
-    defaultValue: false,
+    defaultValue: true,
   );
 
   static final playlistsGroupByType = Preference(

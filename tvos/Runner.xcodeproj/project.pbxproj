@@ -701,7 +701,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.moonfin.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.annwn.gwyn;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "appletvsimulator appletvos";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -728,7 +728,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = org.moonfin.app.topshelf;
+				PRODUCT_BUNDLE_IDENTIFIER = com.annwn.gwyn.topshelf;
 				PRODUCT_NAME = MoonfinTopShelf;
 				SDKROOT = appletvos;
 				SKIP_INSTALL = YES;
@@ -754,7 +754,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = org.moonfin.app.topshelf;
+				PRODUCT_BUNDLE_IDENTIFIER = com.annwn.gwyn.topshelf;
 				PRODUCT_NAME = MoonfinTopShelf;
 				SDKROOT = appletvos;
 				SKIP_INSTALL = YES;
@@ -842,7 +842,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.moonfin.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.annwn.gwyn;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "appletvsimulator appletvos";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -924,7 +924,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.moonfin.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.annwn.gwyn;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "appletvsimulator appletvos";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -951,7 +951,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = org.moonfin.app.topshelf;
+				PRODUCT_BUNDLE_IDENTIFIER = com.annwn.gwyn.topshelf;
 				PRODUCT_NAME = MoonfinTopShelf;
 				SDKROOT = appletvos;
 				SKIP_INSTALL = YES;

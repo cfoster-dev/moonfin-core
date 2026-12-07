@@ -1790,27 +1790,8 @@ class HomeViewModel extends ChangeNotifier {
         attachStudioLogoUrls(studiosRow.items, await logoUrls);
         return [studiosRow];
       case HomeSectionType.libraryTilesSmall:
-        return [
-          _multiServerEnabled
-              ? await _multiServerRepo.getAggregatedLibraryTiles(
-                  rowType: HomeRowType.libraryTiles,
-                )
-              : await _dataSource.loadLibraryTiles(
-                  _serverId,
-                  HomeRowType.libraryTiles,
-                ),
-        ];
       case HomeSectionType.libraryButtons:
-        return [
-          _multiServerEnabled
-              ? await _multiServerRepo.getAggregatedLibraryTiles(
-                  rowType: HomeRowType.libraryTilesSmall,
-                )
-              : await _dataSource.loadLibraryTiles(
-                  _serverId,
-                  HomeRowType.libraryTilesSmall,
-                ),
-        ];
+        return const [];
       case HomeSectionType.liveTv:
         try {
           if (!await _dataSource.hasLiveTvChannels()) return [];

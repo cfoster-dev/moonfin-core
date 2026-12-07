@@ -88,13 +88,7 @@ class AppThemeController extends ChangeNotifier {
   /// A reserved [customId] picks that built-in. A custom id that isn't
   /// registered (yet) draws [builtIn] and leaves the stored choice alone.
   static (ThemeSpec, String) _resolve(VisualThemeId builtIn, String customId) {
-    final reserved = _builtInThemeForId(customId);
-    if (reserved == null &&
-        customId.isNotEmpty &&
-        ThemeRegistry.availableThemes.containsKey(customId)) {
-      return (ThemeRegistry.resolveById(customId), customId);
-    }
-    return (ThemeRegistry.resolveById(builtInThemeIdFor(reserved ?? builtIn)), '');
+    return (ThemeRegistry.resolveById(ThemeRegistry.moonfinId), '');
   }
 
   static bool _sameSpec(ThemeSpec a, ThemeSpec b) =>

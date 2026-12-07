@@ -35,6 +35,7 @@ import '../screens/calendar/calendar_screen.dart';
 import '../screens/browse/collection_screen.dart';
 import '../screens/browse/favorites_screen.dart';
 import '../screens/browse/folder_browse_screen.dart';
+import '../../gwyn/gwyn_hub_screen.dart';
 import '../screens/browse/library_browse_screen.dart';
 import '../screens/browse/library_genres_screen.dart';
 import '../screens/browse/library_letters_screen.dart';
@@ -377,11 +378,19 @@ final appRouter = GoRouter(
             ?.split(',')
             .map(Uri.decodeComponent)
             .toList();
+        final favoritesOnly = state.uri.queryParameters['favorites'] == '1';
+        if (!favoritesOnly && includeItemTypes == null) {
+          return GwynHubScreen(
+            libraryId: libraryId,
+            serverId: state.uri.queryParameters['serverId'],
+            libraryName: state.uri.queryParameters['name'],
+          );
+        }
         return LibraryBrowseScreen(
           libraryId: libraryId,
           serverId: state.uri.queryParameters['serverId'],
           includeItemTypes: includeItemTypes,
-          favoritesOnly: state.uri.queryParameters['favorites'] == '1',
+          favoritesOnly: favoritesOnly,
         );
       },
       routes: [

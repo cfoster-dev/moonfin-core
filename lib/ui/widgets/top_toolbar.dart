@@ -430,8 +430,29 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
       _prefs.get(UserPreferences.showLiveTvButton) &&
       _libraries.any(isLiveTvLibrary);
 
-  List<AggregatedLibrary> get _navLibraries =>
-      librariesForNav(_libraries, _showLiveTvButton, hideLiveTv: _kidsMode);
+  List<AggregatedLibrary> get _navLibraries {
+    const order = [
+      'streaming channels',
+      'movies',
+      'series',
+      'anime',
+      'documentaries',
+      'britannia',
+      'awen',
+    ];
+    final libs = librariesForNav(_libraries, _showLiveTvButton, hideLiveTv: _kidsMode)
+        .where((l) => l.name.toLowerCase() != 'collections')
+        .toList();
+    libs.sort((a, b) {
+      final ia = order.indexOf(a.name.toLowerCase());
+      final ib = order.indexOf(b.name.toLowerCase());
+      if (ia == -1 && ib == -1) return a.name.compareTo(b.name);
+      if (ia == -1) return 1;
+      if (ib == -1) return -1;
+      return ia.compareTo(ib);
+    });
+    return libs;
+  }
 
   bool get _kidsMode => _prefs.get(UserPreferences.kidsModeEnabled);
 
