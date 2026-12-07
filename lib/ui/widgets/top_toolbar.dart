@@ -1541,24 +1541,6 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
                   },
                 ),
               ),
-              // Tabline keeps search with the avatar on the right.
-              if (!tabline) ...[
-              _gap(),
-              _orderButton(
-                order: (order++).toDouble(),
-                child: ExpandableIconButton(
-                  key: const ValueKey('toolbar_search'),
-                  forceExpanded: alwaysExpanded,
-                  icon: Icons.search_rounded,
-                  label: l10n.search,
-                  baseColor: nextNavColor(),
-                  onPressed: () {
-                    if (_isActive(Destinations.search)) return;
-                    context.navigateTopLevel(Destinations.search);
-                  },
-                ),
-              ),
-              ],
               if (showShuffle) ...[
                 _gap(),
                 _orderButton(
@@ -1746,6 +1728,24 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
                           alwaysExpanded: alwaysExpanded,
                         ),
                 ),
+              ],
+              // Tabline keeps search with the avatar on the right.
+              if (!tabline) ...[
+              _gap(),
+              _orderButton(
+                order: (order++).toDouble(),
+                child: ExpandableIconButton(
+                  key: const ValueKey('toolbar_search'),
+                  forceExpanded: alwaysExpanded,
+                  icon: Icons.search_rounded,
+                  label: l10n.search,
+                  baseColor: nextNavColor(),
+                  onPressed: () {
+                    if (_isActive(Destinations.search)) return;
+                    context.navigateTopLevel(Destinations.search);
+                  },
+                ),
+              ),
               ],
               _gap(),
               if (DownloadsNavSlot.isOffered())

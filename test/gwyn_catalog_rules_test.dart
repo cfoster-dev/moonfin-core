@@ -196,4 +196,31 @@ void main() {
     expect(focusColorFromWire('purple'), AppTheme.themeDefault.name);
     expect(focusColorFromWire('magenta'), AppTheme.themeDefault.name);
   });
+
+  test('B8: Documentaries filters out General extras and keeps locked 5 in order', () {
+    AggregatedItem f(String name) => AggregatedItem(
+          id: name,
+          serverId: 's1',
+          rawData: {'Id': name, 'Name': name, 'Type': 'Folder'},
+        );
+    final raw = [
+      f('UFOs & Aliens'),
+      f('Paranormal'),
+      f('Hidden History'),
+      f('Nature'),
+      f('Space & Cosmos'),
+      f('Science & Tech'),
+      f('True Crime'),
+      f('History'),
+      f('Ancient Civilizations'),
+      f('Curiosity Stream'),
+      f('PBS Documentaries'),
+    ];
+    final filtered = gwynFilterDocumentariesTopics(raw);
+    expect(
+      filtered.map((e) => e.name).toList(),
+      ['True Crime', 'Hidden History', 'Ancient Civilizations', 'Paranormal', 'UFOs & Aliens'],
+    );
+  });
+
 }

@@ -505,6 +505,30 @@ List<GwynTopicRow> buildBritanniaServiceGroups(
   );
 }
 
+
+const List<String> gwynLockedDocumentariesTopics = <String>[
+  'True Crime',
+  'Hidden History',
+  'Ancient Civilizations',
+  'Paranormal',
+  'UFOs & Aliens',
+];
+
+/// B8: Filters Documentaries topics to the locked five in locked order,
+/// excluding General-folder extras (Nature, Space & Cosmos, etc.).
+List<AggregatedItem> gwynFilterDocumentariesTopics(List<AggregatedItem> topics) {
+  final byLower = <String, AggregatedItem>{};
+  for (final t in topics) {
+    byLower.putIfAbsent(t.name.trim().toLowerCase(), () => t);
+  }
+  final out = <AggregatedItem>[];
+  for (final name in gwynLockedDocumentariesTopics) {
+    final hit = byLower[name.toLowerCase()];
+    if (hit != null) out.add(hit);
+  }
+  return out;
+}
+
 /// C6: Filters and orders Awen topics: Gaia first, Sound Healing cut.
 List<AggregatedItem> gwynOrderAwenTopics(List<AggregatedItem> topics) {
   final filtered = topics

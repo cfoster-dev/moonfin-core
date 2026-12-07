@@ -210,7 +210,7 @@ void main() {
           userId: 'chris',
           libraryId: 'lib_docs',
           snapshot: GwynHubCacheSnapshot(
-            title: 'Documentaries',
+            title: 'Collections',
             topFolders: [folder],
             childrenByKey: {
               'f_trending:SortName:Ascending:40': [
@@ -231,7 +231,7 @@ void main() {
           home: GwynHubScreen(
             libraryId: 'lib_docs',
             serverId: 'srv-1',
-            libraryName: 'Documentaries',
+            libraryName: 'Collections',
             userId: 'chris',
             client: client,
             cacheStore: cacheStore,
@@ -256,7 +256,7 @@ void main() {
           userId: 'chris',
           libraryId: 'lib_docs',
           snapshot: GwynHubCacheSnapshot(
-            title: 'Documentaries',
+            title: 'Collections',
             topFolders: [folder],
             childrenByKey: {
               'f_trending:SortName:Ascending:40': [
@@ -290,7 +290,7 @@ void main() {
           home: GwynHubScreen(
             libraryId: 'lib_docs',
             serverId: 'srv-1',
-            libraryName: 'Documentaries',
+            libraryName: 'Collections',
             userId: 'chris',
             client: client,
             cacheStore: cacheStore,
@@ -326,7 +326,7 @@ void main() {
           userId: 'chris',
           libraryId: 'lib_docs',
           snapshot: GwynHubCacheSnapshot(
-            title: 'Documentaries',
+            title: 'Collections',
             topFolders: [folder],
             childrenByKey: {
               'f_trending:SortName:Ascending:40': [
@@ -357,7 +357,7 @@ void main() {
           home: GwynHubScreen(
             libraryId: 'lib_docs',
             serverId: 'srv-1',
-            libraryName: 'Documentaries',
+            libraryName: 'Collections',
             userId: 'chris',
             client: client,
             cacheStore: cacheStore,
@@ -391,7 +391,7 @@ void main() {
           userId: 'chris',
           libraryId: 'lib_docs',
           snapshot: GwynHubCacheSnapshot(
-            title: 'Documentaries',
+            title: 'Collections',
             topFolders: [folderCached],
             childrenByKey: {
               'f_cached:SortName:Ascending:40': [
@@ -418,7 +418,7 @@ void main() {
           home: GwynHubScreen(
             libraryId: 'lib_docs',
             serverId: 'srv-1',
-            libraryName: 'Documentaries',
+            libraryName: 'Collections',
             userId: 'chris',
             client: client,
             cacheStore: cacheStore,
@@ -475,7 +475,7 @@ void main() {
           home: GwynHubScreen(
             libraryId: 'lib_shared',
             serverId: 'srv-1',
-            libraryName: 'Documentaries',
+            libraryName: 'Collections',
             userId: 'katie-id',
             client: clientKatie,
             cacheStore: cacheStore,
@@ -487,7 +487,7 @@ void main() {
 
       expect(find.text('Chris Secret Row'), findsNothing);
       expect(find.text('Chris Only Movie'), findsNothing);
-      expect(find.textContaining('Failed to load Documentaries'), findsOneWidget);
+      expect(find.textContaining('Failed to load Collections'), findsOneWidget);
     },
   );
 

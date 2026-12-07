@@ -612,7 +612,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
         if (seenNames.add(ln)) out.add(f);
       }
     }
-    return out;
+    return gwynFilterDocumentariesTopics(out);
   }
 
   (List<AggregatedItem>, Map<String, List<AggregatedItem>>) _britanniaFlattened() {
