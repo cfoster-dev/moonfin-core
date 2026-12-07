@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_preference/jellyfin_preference.dart';
 import 'package:moonfin/preference/preference_constants.dart';
@@ -5,6 +6,9 @@ import 'package:moonfin/preference/user_preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:moonfin/data/models/aggregated_item.dart';
+import 'package:moonfin/data/models/aggregated_library.dart';
+import 'package:moonfin/data/services/synced_fields.dart';
+import 'package:moonfin/ui/mixins/focus_state_mixin.dart';
 import 'package:moonfin/gwyn/gwyn_catalog_rules.dart';
 
 AggregatedItem _item(
@@ -114,7 +118,7 @@ void main() {
     ];
     final resolved = resolveAnimeGenreTiles(folders, {});
     expect(resolved.visible.map((e) => '${e.folder.name}:${e.count}'), ['Isekai:12']);
-    expect(resolved.hidden, contains('Mecha'));
+    expect(resolved.hidden.any((s) => s.startsWith('Mecha')), isTrue);
     expect(resolved.hidden, contains('Cyberpunk'));
   });
 
@@ -123,8 +127,9 @@ void main() {
     final katie = gwynHomeRowSpecsForProfile(isKatie: true);
     expect(chris.length, 4); // + Continue Watching = 5
     expect(chris.any((s) => s.libraryHint == 'awen' || s.libraryHint == 'britannia' || s.libraryHint == 'documentaries'), isFalse);
-    expect(katie.length, 11); // + Continue Watching = 12
-    expect(katie.any((s) => s.title == 'Gaia (from Awen)'), isTrue);
+    expect(katie.length, 13); // + Continue Watching = 14
+    expect(katie.any((s) => s.title == 'Gaia'), isTrue);
+    expect(katie.any((s) => s.title.contains('(from Awen)')), isFalse);
   });
 
   test('B5: Stored prefs migration overrides existing profile prefs to Gwyn defaults', () async {
@@ -145,5 +150,50 @@ void main() {
     expect(prefs.get(UserPreferences.groupItemsIntoCollections), isTrue);
     expect(sp.getBool('pref_library_folder_view_movies'), isFalse);
     expect(ExternalRowSortBy.none.displayName, 'Default');
+  });
+
+  test('C1: library-open routing collapses split views to Channels/Movies/Series/Anime/Collections', () {
+    final chrisRaw = [
+      const AggregatedLibrary(id: 'c_m', name: 'Channels Movies', serverId: 's', collectionType: 'movies'),
+      const AggregatedLibrary(id: 'c_s', name: 'Channels Series', serverId: 's', collectionType: 'movies'),
+      const AggregatedLibrary(id: 'm', name: 'Movies', serverId: 's', collectionType: 'movies'),
+      const AggregatedLibrary(id: 's', name: 'Series', serverId: 's', collectionType: 'movies'),
+      const AggregatedLibrary(id: 'a_m', name: 'Anime Movies', serverId: 's', collectionType: 'movies'),
+      const AggregatedLibrary(id: 'a_s', name: 'Anime Series', serverId: 's', collectionType: 'movies'),
+      const AggregatedLibrary(id: 'col', name: 'Collections', serverId: 's', collectionType: 'movies'),
+    ];
+    final collapsed = gwynCollapseNavLibraries(chrisRaw);
+    expect(collapsed.map((h) => h.displayName), ['Channels', 'Movies', 'Series', 'Anime', 'Collections']);
+    expect(collapsed.first.libraryIds, ['c_m', 'c_s']);
+  });
+
+  test('C3: Channel Top 10 Series survives >80 higher-rated movies', () {
+    final topMovies = [
+      for (int i = 0; i < 85; i++)
+        _item('m$i', 'Top Movie $i', type: 'Movie', raw: {'CommunityRating': 9.9}),
+    ];
+    final series = [
+      _item('s1', 'Series Alpha', type: 'Series', raw: {'CommunityRating': 7.5}),
+      _item('s2', 'Series Beta', type: 'Series', raw: {'CommunityRating': 8.2}),
+    ];
+    final rows = buildChannelTop10RowsFromQueries(movieItems: topMovies, seriesItems: series);
+    expect(rows.length, 2);
+    expect(rows[0].title, 'Top 10 Movies');
+    expect(rows[0].items.length, 10);
+    expect(rows[1].title, 'Top 10 Series');
+    expect(rows[1].items.map((e) => e.name), ['Series Beta', 'Series Alpha']);
+  });
+
+  test('C4: Britannia missing-location and British Documentaries excluded by strict-GB', () {
+    expect(gwynIsStrictGbItem(_item('no_loc', 'Missing Loc', type: 'Series')), isFalse);
+    expect(gwynIsStrictGbItem(_item('us_primary', 'US CoProd', type: 'Series', raw: {'ProductionLocations': ['United States', 'United Kingdom']})), isFalse);
+    expect(gwynIsStrictGbItem(_item('doc', 'Brit Doc', type: 'Series', raw: {'ProductionLocations': ['GB'], 'Genres': ['Documentary']})), isFalse);
+    expect(gwynIsStrictGbItem(_item('gb_ok', 'Slow Horses', type: 'Series', raw: {'ProductionLocations': ['United Kingdom'], 'Genres': ['Drama']})), isTrue);
+  });
+
+  test('C7: Stored/synced purple focus renders Gwyn accent (#34F5A5)', () {
+    expect(userFocusColor(), const Color(0xFF34F5A5));
+    expect(focusColorFromWire('purple'), AppTheme.themeDefault.name);
+    expect(focusColorFromWire('magenta'), AppTheme.themeDefault.name);
   });
 }

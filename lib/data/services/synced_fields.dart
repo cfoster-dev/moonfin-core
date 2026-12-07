@@ -92,8 +92,7 @@ String? visualThemeFromWire(String value) => switch (value) {
 };
 
 /// An empty focus color means "follow the theme".
-String? focusColorFromWire(String value) =>
-    value.isEmpty ? prefs.AppTheme.themeDefault.name : value;
+String? focusColorFromWire(String value) => prefs.AppTheme.themeDefault.name;
 
 /// The wire form of an enum field. Theme Default travels as an empty string.
 String enumToWire(Enum value) =>

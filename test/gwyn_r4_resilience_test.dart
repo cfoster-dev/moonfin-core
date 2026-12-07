@@ -208,9 +208,9 @@ void main() {
         await cacheStore.writeHub(
           serverId: 'srv-1',
           userId: 'chris',
-          libraryId: 'lib_movies',
+          libraryId: 'lib_docs',
           snapshot: GwynHubCacheSnapshot(
-            title: 'Movies',
+            title: 'Documentaries',
             topFolders: [folder],
             childrenByKey: {
               'f_trending:SortName:Ascending:40': [
@@ -229,9 +229,9 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: GwynHubScreen(
-            libraryId: 'lib_movies',
+            libraryId: 'lib_docs',
             serverId: 'srv-1',
-            libraryName: 'Movies',
+            libraryName: 'Documentaries',
             userId: 'chris',
             client: client,
             cacheStore: cacheStore,
@@ -254,9 +254,9 @@ void main() {
         await cacheStore.writeHub(
           serverId: 'srv-1',
           userId: 'chris',
-          libraryId: 'lib_movies',
+          libraryId: 'lib_docs',
           snapshot: GwynHubCacheSnapshot(
-            title: 'Movies',
+            title: 'Documentaries',
             topFolders: [folder],
             childrenByKey: {
               'f_trending:SortName:Ascending:40': [
@@ -288,9 +288,9 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: GwynHubScreen(
-            libraryId: 'lib_movies',
+            libraryId: 'lib_docs',
             serverId: 'srv-1',
-            libraryName: 'Movies',
+            libraryName: 'Documentaries',
             userId: 'chris',
             client: client,
             cacheStore: cacheStore,
@@ -305,7 +305,7 @@ void main() {
         () => cacheStore.readHub(
           serverId: 'srv-1',
           userId: 'chris',
-          libraryId: 'lib_movies',
+          libraryId: 'lib_docs',
         ),
       );
       expect(persisted?.topFolders.length, 1);
@@ -324,9 +324,9 @@ void main() {
         () => cacheStore.writeHub(
           serverId: 'srv-1',
           userId: 'chris',
-          libraryId: 'lib_movies',
+          libraryId: 'lib_docs',
           snapshot: GwynHubCacheSnapshot(
-            title: 'Movies',
+            title: 'Documentaries',
             topFolders: [folder],
             childrenByKey: {
               'f_trending:SortName:Ascending:40': [
@@ -339,7 +339,7 @@ void main() {
 
       final client = _FakeClient(baseUrl: 'srv-1', userId: 'chris');
       client.itemsApi.onGetItems = ({parentId, ids, sortBy, sortOrder, limit}) async {
-        if (parentId == 'lib_movies') {
+        if (parentId == 'lib_docs') {
           return {
             'Items': [folder.rawData],
           };
@@ -355,9 +355,9 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: GwynHubScreen(
-            libraryId: 'lib_movies',
+            libraryId: 'lib_docs',
             serverId: 'srv-1',
-            libraryName: 'Movies',
+            libraryName: 'Documentaries',
             userId: 'chris',
             client: client,
             cacheStore: cacheStore,
@@ -371,7 +371,7 @@ void main() {
         () => cacheStore.readHub(
           serverId: 'srv-1',
           userId: 'chris',
-          libraryId: 'lib_movies',
+          libraryId: 'lib_docs',
         ),
       );
       final kids = persisted!.childrenByKey['f_trending:SortName:Ascending:40']!;
@@ -389,9 +389,9 @@ void main() {
         () => cacheStore.writeHub(
           serverId: 'srv-1',
           userId: 'chris',
-          libraryId: 'lib_movies',
+          libraryId: 'lib_docs',
           snapshot: GwynHubCacheSnapshot(
-            title: 'Movies',
+            title: 'Documentaries',
             topFolders: [folderCached],
             childrenByKey: {
               'f_cached:SortName:Ascending:40': [
@@ -405,7 +405,7 @@ void main() {
       final delayedResponse = Completer<Map<String, dynamic>>();
       final client = _FakeClient(baseUrl: 'srv-1', userId: 'chris');
       client.itemsApi.onGetItems = ({parentId, ids, sortBy, sortOrder, limit}) {
-        if (parentId == 'lib_movies') {
+        if (parentId == 'lib_docs') {
           return delayedResponse.future;
         }
         return Future.value({
@@ -416,9 +416,9 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: GwynHubScreen(
-            libraryId: 'lib_movies',
+            libraryId: 'lib_docs',
             serverId: 'srv-1',
-            libraryName: 'Movies',
+            libraryName: 'Documentaries',
             userId: 'chris',
             client: client,
             cacheStore: cacheStore,
@@ -546,4 +546,35 @@ void main() {
       uncachedVm.dispose();
     },
   );
+
+  test('C8: Home empty-success / omitted row keeps last-good rows intact', () async {
+    final k = 'srv-1|chris|sections';
+    await homeCacheStore.write(k, [
+      HomeRow(
+        id: 'gwyn_trending_movies',
+        title: 'Trending Movies',
+        items: [_makeMovie('m1', 'Baraka'), _makeMovie('m2', 'Samsara'), _makeMovie('m3', 'Chronos')],
+        rowType: HomeRowType.latestMedia,
+      ),
+      HomeRow(
+        id: 'gwyn_trending_series',
+        title: 'Trending Series',
+        items: [_makeMovie('s1', 'Frieren'), _makeMovie('s2', 'Andor')],
+        rowType: HomeRowType.latestMedia,
+      ),
+    ]);
+    await homeCacheStore.write(k, [
+      HomeRow(
+        id: 'gwyn_trending_movies',
+        title: 'Trending Movies',
+        items: [_makeMovie('m1', 'Baraka')],
+        rowType: HomeRowType.latestMedia,
+      ),
+    ]);
+    final after = await homeCacheStore.read(k);
+    expect(after, isNotNull);
+    expect(after!.map((r) => r.id), ['gwyn_trending_movies', 'gwyn_trending_series']);
+    expect(after[0].items.length, 3);
+    expect(after[1].items.length, 2);
+  });
 }

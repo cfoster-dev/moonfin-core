@@ -146,10 +146,12 @@ class AppThemeController extends ChangeNotifier {
     UserPreferences prefs,
     VisualThemeId themeId,
   ) async {
-    await prefs.set(UserPreferences.visualTheme, themeId);
-    await prefs.set(UserPreferences.customThemeId, builtInThemeIdFor(themeId));
-    await prefs.set(UserPreferences.focusColor, _defaultFocusColorForTheme(themeId));
-    _apply(themeId, builtInThemeIdFor(themeId), _activeOled);
+    // C7: Gwyn accent (#34F5A5 / themeDefault) governs all profiles; never write cyan/magenta/purple.
+    const governedTheme = VisualThemeId.moonfin;
+    await prefs.set(UserPreferences.visualTheme, governedTheme);
+    await prefs.set(UserPreferences.customThemeId, builtInThemeIdFor(governedTheme));
+    await prefs.set(UserPreferences.focusColor, AppTheme.themeDefault);
+    _apply(governedTheme, builtInThemeIdFor(governedTheme), _activeOled);
   }
 
   /// Applies a theme by registry id. Built-in IDs go through

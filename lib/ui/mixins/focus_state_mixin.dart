@@ -3,11 +3,10 @@ import 'package:get_it/get_it.dart';
 import 'package:moonfin/preference/user_preferences.dart';
 
 /// The Focus Border Color the user picked. Theme Default follows the theme.
-Color userFocusColor() {
-  return Color(
-    GetIt.instance<UserPreferences>().get(UserPreferences.focusColor).colorValue,
-  );
-}
+/// Gwyn accent (#34F5A5) governs all focus rings regardless of stored/synced focusColor.
+const Color gwynAccentColor = Color(0xFF34F5A5);
+
+Color userFocusColor() => gwynAccentColor;
 
 mixin FocusStateMixin<T extends StatefulWidget> on State<T> {
   bool _focused = false;

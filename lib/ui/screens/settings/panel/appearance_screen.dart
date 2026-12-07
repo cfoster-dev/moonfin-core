@@ -112,14 +112,7 @@ class _AppearanceScreenState extends State<_AppearanceScreen> {
                       InterfaceStyle.material => l10n.interfaceStyleMaterial,
                     },
                   ),
-                  _TvSettingsListTile(
-                    leading: const Icon(Icons.palette_outlined),
-                    title: Text(l10n.settingsAppearanceTheme),
-                    subtitle: Text(l10n.settingsAppearanceThemeSubtitle),
-                    onTap: () => context.pushSettingsScreen(
-                      const AppearanceThemeScreen(),
-                    ),
-                  ),
+                  // C7: Gwyn appearance locked (non-Gwyn theme pick hidden).
                   if (AppColorScheme.isGlass ||
                       AppColorScheme.navSurface == ThemeNavSurface.glass)
                     EnumPreferenceTile<GlassQualityMode>(
@@ -133,28 +126,7 @@ class _AppearanceScreenState extends State<_AppearanceScreen> {
                         GlassQualityMode.reduced => l10n.glassQualityReduced,
                       },
                     ),
-                  EnumPreferenceTile<AppTheme>(
-                    preference: UserPreferences.focusColor,
-                    title: l10n.focusBorderColor,
-                    icon: Icons.border_color,
-                    labelOf: (v) => v == AppTheme.themeDefault
-                        ? l10n.focusColorThemeDefault
-                        : _formatCamelCaseLabel(v.name),
-                  ),
-                  _TvSettingsListTile(
-                    leading: const Icon(Icons.storefront_outlined),
-                    title: Text(l10n.themeStore),
-                    subtitle: Text(l10n.themeStoreSubtitle),
-                    onTap: () =>
-                        context.pushSettingsScreen(const ThemeStoreScreen()),
-                  ),
-                  _TvSettingsListTile(
-                    leading: const Icon(Icons.download_outlined),
-                    title: Text(l10n.savedThemesTitle),
-                    subtitle: Text(l10n.savedThemesManageSubtitle),
-                    onTap: () =>
-                        context.pushSettingsScreen(const SavedThemesScreen()),
-                  ),
+                  // C7: Gwyn accent (#34F5A5) governs focus border.
                   if (_showThemeEditorEntry)
                     _TvSettingsListTile(
                       leading: const Icon(Icons.brush),

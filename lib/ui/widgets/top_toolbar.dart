@@ -14,6 +14,7 @@ import 'package:server_core/server_core.dart';
 import '../../l10n/app_localizations.dart';
 import '../../auth/repositories/user_repository.dart';
 import '../../data/models/aggregated_library.dart';
+import '../../gwyn/gwyn_catalog_rules.dart';
 import '../../data/repositories/multi_server_repository.dart';
 import '../../data/repositories/user_views_repository.dart';
 import '../../data/services/achievements_service.dart';
@@ -430,29 +431,13 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
       _prefs.get(UserPreferences.showLiveTvButton) &&
       _libraries.any(isLiveTvLibrary);
 
-  static int _gwynNavRank(String name) {
-    final n = name.toLowerCase();
-    if (n.contains('collection')) return 99;
-    if (n.contains('channel')) return 0;
-    if (n.contains('anime')) return 3;
-    if (n == 'movies' || n.startsWith('movie')) return 1;
-    if (n == 'series' || n.startsWith('series') || n == 'shows') return 2;
-    if (n.contains('documentar')) return 4;
-    if (n.contains('britannia')) return 5;
-    if (n.contains('awen')) return 6;
-    return 99;
+  List<GwynCollapsedHub> get _collapsedHubs {
+    final visible = librariesForNav(_libraries, _showLiveTvButton, hideLiveTv: _kidsMode);
+    return gwynCollapseNavLibraries(visible);
   }
 
-  List<AggregatedLibrary> get _navLibraries {
-    final libs = librariesForNav(_libraries, _showLiveTvButton, hideLiveTv: _kidsMode)
-        .where((l) => _gwynNavRank(l.name) < 99)
-        .toList();
-    libs.sort((a, b) {
-      final cmp = _gwynNavRank(a.name).compareTo(_gwynNavRank(b.name));
-      return cmp != 0 ? cmp : a.name.compareTo(b.name);
-    });
-    return libs;
-  }
+  List<AggregatedLibrary> get _navLibraries =>
+      _collapsedHubs.map((h) => h.primaryLibrary).toList(growable: false);
 
   bool get _kidsMode => _prefs.get(UserPreferences.kidsModeEnabled);
 
@@ -1464,9 +1449,10 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
 
   Widget _buildCenter() {
     final edgeGlow = AppColorScheme.edgeGlow;
-    final showShuffle = _prefs.get(UserPreferences.showShuffleButton);
-    final showGenres = _prefs.get(UserPreferences.showGenresButton);
-    final showFavorites = _prefs.get(UserPreferences.showFavoritesButton);
+    // C1: Hide unmapped Shuffle / Genres / Favorites utility buttons from locked Gwyn bar.
+    const showShuffle = false;
+    const showGenres = false;
+    const showFavorites = false;
     // Checked alongside the show* preferences, never written into them, since
     // those sync and would follow the account to the parent's other devices.
     final kidsMode = _kidsMode;
@@ -1891,14 +1877,20 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
   }
 
   void _openLibrary(AggregatedLibrary lib) {
-    context.navigateTopLevel(
-      libraryRoute(
-        lib.id,
-        lib.collectionType,
-        lib.name,
-        serverId: lib.serverId,
-      ),
+    final hubMatch = _collapsedHubs.where((h) => h.primaryLibrary.id == lib.id);
+    final baseRoute = libraryRoute(
+      lib.id,
+      lib.collectionType,
+      lib.name,
+      serverId: lib.serverId,
     );
+    if (hubMatch.isNotEmpty && hubMatch.first.libraryIds.length > 1) {
+      final idsParam = hubMatch.first.libraryIds.map(Uri.encodeComponent).join(',');
+      final sep = baseRoute.contains('?') ? '&' : '?';
+      context.navigateTopLevel('$baseRoute${sep}ids=$idsParam');
+      return;
+    }
+    context.navigateTopLevel(baseRoute);
   }
 
   Widget _buildLibrariesButton({

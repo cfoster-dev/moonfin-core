@@ -1224,7 +1224,7 @@ class UserPreferences extends ChangeNotifier {
     }
   }
 
-  static const _gwynMigratedKeyPrefix = 'gwyn_prefs_migrated_v3';
+  static const _gwynMigratedKeyPrefix = 'gwyn_prefs_migrated_v4';
 
   /// B4/B5: Migrates existing profiles to Gwyn defaults (Folder View off,
   /// grouping on, Collections rows off, focus color = Gwyn accent, seeded Home).
@@ -1250,6 +1250,8 @@ class UserPreferences extends ChangeNotifier {
     _store.set(scoped(focusColor), AppTheme.themeDefault);
     _store.set(scoped(displayCollectionsRows), false);
     _store.set(scoped(visualTheme), VisualThemeId.moonfin);
+    _store.set(scoped(mediaBarMode), mediaBarModeOff);
+    _store.set(scoped(mergeContinueWatchingNextUp), false);
     _store.set(scoped(showLibrariesIndividually), true);
     _store.set(scoped(groupItemsIntoCollections), true);
     _store.set(
@@ -2138,9 +2140,14 @@ class UserPreferences extends ChangeNotifier {
     defaultValue: true,
   );
 
+  static final gwynServerAddressOverride = Preference<String>(
+    key: 'gwynServerAddressOverride',
+    defaultValue: '',
+  );
+
   static final mergeContinueWatchingNextUp = Preference(
     key: 'pref_merge_continue_watching_next_up',
-    defaultValue: true,
+    defaultValue: false,
   );
 
   static final continueWatchingDefaultAction = EnumPreference(

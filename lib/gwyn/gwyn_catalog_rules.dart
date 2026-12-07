@@ -1,196 +1,40 @@
 import '../data/models/aggregated_item.dart';
+import '../data/models/aggregated_library.dart';
 
-/// Locked Gwyn server prefill URL (AIOMetadata Jellyfin endpoint on lugh).
-const String gwynServerPrefillUrl =
-    'https://lugh.tail1e7b54.ts.net:8443/jellyfin/5278fcd9-b702-465e-a42b-175e7d6f494d';
+/// Host-only server prefill URL (C10a: no credential-bearing config path/ID in source).
+const String gwynServerPrefillUrl = 'https://lugh.tail1e7b54.ts.net:8443';
 
-/// Minimum item floor for Browse sub-folders and Documentaries sub-topic rows.
+/// Minimum item floor for Browse sub-folders, Documentaries sub-topic rows, Britannia services, and Anime tiles.
 const int gwynMinItemsFloor = 5;
 
-/// Sub-topic keyword rules for the 5 Documentaries topics (Katie).
-const Map<String, Map<String, List<String>>> gwynDocumentariesSubTopics = {
-  'True Crime': {
-    'Serial Killers': [
-      'serial killer',
-      'murderer',
-      'bundy',
-      'dahmer',
-      'zodiac',
-      'ripper',
-      'btk',
-      'gacy',
-    ],
-    'Heists & Robberies': [
-      'heist',
-      'robbery',
-      'bank',
-      'theft',
-      'stolen',
-      'art thief',
-    ],
-    'Con Artists & Fraud': [
-      'con artist',
-      'fraud',
-      'scam',
-      'scammer',
-      'swindler',
-      'ponzi',
-      'imposter',
-      'fyre',
-      'theranos',
-    ],
-    'Cold Cases & Unsolved': [
-      'cold case',
-      'unsolved',
-      'disappearance',
-      'missing',
-      'vanished',
-      'mystery',
-    ],
-    'Cults & Extremism': [
-      'cult',
-      'sect',
-      'commune',
-      'leader',
-      "heaven's gate",
-      'waco',
-      'nxivm',
-    ],
-  },
-  'Hidden History': {
-    'Lost Civilizations': [
-      'lost civilization',
-      'atlantis',
-      'ancient civilization',
-      'prehistoric',
-      'gobekli',
-      'flood',
-    ],
-    'Ancient Mysteries': [
-      'ancient mystery',
-      'pyramid',
-      'megalith',
-      'stonehenge',
-      'temple',
-      'sphinx',
-    ],
-    'Secret Societies & Relics': [
-      'templar',
-      'secret society',
-      'freemason',
-      'illuminati',
-      'ark',
-      'grail',
-      'relic',
-    ],
-    'Suppressed & Forbidden History': [
-      'hidden history',
-      'forbidden',
-      'suppressed',
-      'secret history',
-      'cover-up',
-    ],
-  },
-  'Ancient Civilizations': {
-    'Ancient Egypt': [
-      'egypt',
-      'pharaoh',
-      'pyramid',
-      'nile',
-      'tutankhamun',
-      'cleopatra',
-      'sphinx',
-    ],
-    'Greece & Rome': [
-      'rome',
-      'roman',
-      'greece',
-      'greek',
-      'pompeii',
-      'sparta',
-      'athens',
-      'caesar',
-    ],
-    'Americas (Maya / Inca / Aztec)': [
-      'maya',
-      'mayan',
-      'inca',
-      'aztec',
-      'machu picchu',
-      'mesoamerica',
-    ],
-    'Megaliths & Stone Age': [
-      'megalith',
-      'stonehenge',
-      'neolithic',
-      'bronze age',
-      'stone age',
-    ],
-  },
-  'Paranormal': {
-    'Ghosts & Hauntings': [
-      'ghost',
-      'haunt',
-      'haunted',
-      'poltergeist',
-      'spirit',
-      'apparition',
-    ],
-    'Cryptids & Monsters': [
-      'bigfoot',
-      'sasquatch',
-      'loch ness',
-      'mothman',
-      'cryptid',
-      'skinwalker',
-      'chupacabra',
-    ],
-    'Psychic & ESP': [
-      'psychic',
-      'telepathy',
-      'clairvoyant',
-      'medium',
-      'esp',
-      'remote viewing',
-    ],
-    'Unexplained Phenomena': [
-      'unexplained',
-      'paranormal',
-      'supernatural',
-      'mystery',
-      'phenomena',
-    ],
-  },
-  'UFOs & Aliens': {
-    'UFO Sightings & UAP': [
-      'ufo',
-      'uap',
-      'flying saucer',
-      'sighting',
-      'unidentified',
-    ],
-    'Alien Abduction & Contact': [
-      'abduction',
-      'contact',
-      'encounter',
-      'close encounter',
-      'experiencer',
-    ],
-    'Government Disclosure & Area 51': [
-      'roswell',
-      'area 51',
-      'pentagon',
-      'disclosure',
-      'cover-up',
-      'classified',
-    ],
-    'Ancient Astronauts': [
-      'ancient alien',
-      'ancient astronaut',
-      'extraterrestrial',
-      'space',
-    ],
-  },
+/// Canonical Documentaries sub-topic folder names (C6: server-traced, no keyword-invented rows).
+const Map<String, List<String>> gwynDocumentariesLockedSubTopics = {
+  'True Crime': [
+    'Serial Killers',
+    'Cold Cases & Unsolved',
+    'Cults & Extremism',
+    'Heists & Robberies',
+  ],
+  'Hidden History': [
+    'Lost Civilizations',
+    'Secret Societies & Relics',
+  ],
+  'Ancient Civilizations': [
+    'Ancient Egypt',
+    'Greece & Rome',
+  ],
+  'Paranormal': [
+    'Unexplained Phenomena',
+    'Ghosts & Hauntings',
+    'Psychic & ESP',
+    'Cryptids & Monsters',
+  ],
+  'UFOs & Aliens': [
+    'UFO Sightings & UAP',
+    'Alien Abduction & Contact',
+    'Ancient Astronauts',
+    'Government Disclosure & Area 51',
+  ],
 };
 
 const Set<String> gwynStreamingChannelNames = {
@@ -211,7 +55,7 @@ const Set<String> gwynStreamingChannelNames = {
   'Discovery+',
 };
 
-/// Canonical Anime genres for the browsable Anime Genres tile section.
+/// Canonical Anime genres for the browsable Anime Genres artwork tile section (C5).
 const List<String> gwynAnimeTileGenres = [
   'Action & Adventure',
   'Science Fiction',
@@ -258,45 +102,190 @@ class GwynTopicRow {
   const GwynTopicRow({required this.title, required this.items});
 }
 
-/// Builds sub-topic rows for a Documentaries topic, hiding any row with <5 items.
+/// C1: Collapsed canonical hub entry for the top bar.
+class GwynCollapsedHub {
+  final String roleKey; // 'channels', 'movies', 'series', 'anime', 'collections', 'documentaries', 'britannia', 'awen'
+  final String displayName;
+  final int rank;
+  final AggregatedLibrary primaryLibrary;
+  final List<String> libraryIds;
+
+  const GwynCollapsedHub({
+    required this.roleKey,
+    required this.displayName,
+    required this.rank,
+    required this.primaryLibrary,
+    required this.libraryIds,
+  });
+}
+
+/// Classifies a raw Jellyfin view name into its canonical Gwyn hub role.
+/// Returns null if the view is unmapped / hidden from the locked nav bar.
+({String roleKey, String displayName, int rank})? gwynClassifyViewRole(String name) {
+  final n = name.trim().toLowerCase();
+  if (n.contains('channel')) {
+    return (roleKey: 'channels', displayName: 'Channels', rank: 0);
+  }
+  if (n.contains('anime')) {
+    return (roleKey: 'anime', displayName: 'Anime', rank: 3);
+  }
+  if (n == 'movies' || n == 'movie') {
+    return (roleKey: 'movies', displayName: 'Movies', rank: 1);
+  }
+  if (n == 'series' || n == 'shows' || n == 'tv shows') {
+    return (roleKey: 'series', displayName: 'Series', rank: 2);
+  }
+  if (n == 'collections' || n == 'collection' || n == 'boxsets') {
+    return (roleKey: 'collections', displayName: 'Collections', rank: 4);
+  }
+  if (n.contains('documentar')) {
+    return (roleKey: 'documentaries', displayName: 'Documentaries', rank: 5);
+  }
+  if (n.contains('britannia')) {
+    return (roleKey: 'britannia', displayName: 'Britannia', rank: 6);
+  }
+  if (n.contains('awen')) {
+    return (roleKey: 'awen', displayName: 'Awen', rank: 7);
+  }
+  return null;
+}
+
+/// C1: Collapses type-split views (Channels Movies + Channels Series -> Channels;
+/// Anime Movies + Anime Series -> Anime) and orders:
+/// Chris: Channels, Movies, Series, Anime, Collections
+/// Katie: Channels, Movies, Series, Anime, Collections, Documentaries, Britannia, Awen
+List<GwynCollapsedHub> gwynCollapseNavLibraries(List<AggregatedLibrary> raw) {
+  final grouped = <String, List<AggregatedLibrary>>{};
+  final meta = <String, ({String displayName, int rank})>{};
+
+  for (final lib in raw) {
+    final c = gwynClassifyViewRole(lib.name);
+    if (c == null) continue;
+    grouped.putIfAbsent(c.roleKey, () => []).add(lib);
+    meta[c.roleKey] = (displayName: c.displayName, rank: c.rank);
+  }
+
+  final hubs = <GwynCollapsedHub>[];
+  for (final entry in grouped.entries) {
+    final libs = entry.value;
+    final m = meta[entry.key]!;
+    final first = libs.first;
+    final primary = AggregatedLibrary(
+      id: first.id,
+      name: m.displayName,
+      collectionType: first.collectionType,
+      serverId: first.serverId,
+      primaryImageAspectRatio: first.primaryImageAspectRatio,
+      imageTags: first.imageTags,
+      backdropImageTags: first.backdropImageTags,
+      imageItemId: first.imageItemId,
+    );
+    hubs.add(
+      GwynCollapsedHub(
+        roleKey: entry.key,
+        displayName: m.displayName,
+        rank: m.rank,
+        primaryLibrary: primary,
+        libraryIds: libs.map((l) => l.id).toList(growable: false),
+      ),
+    );
+  }
+  hubs.sort((a, b) => a.rank.compareTo(b.rank));
+  return hubs;
+}
+
+/// C2: Exact hub role lookup for Home row binding (never first substring match).
+T? gwynFindLibraryByRole<T>(
+  Iterable<T> views,
+  String roleKey,
+  String Function(T) nameOf,
+) {
+  final target = roleKey.trim().toLowerCase();
+  for (final v in views) {
+    final c = gwynClassifyViewRole(nameOf(v));
+    if (c != null && c.roleKey == target) return v;
+  }
+  return null;
+}
+
+/// C6: Server-traced Documentaries sub-topic rows.
+/// Matches server sub-topic folders under a Documentaries topic against locked names,
+/// preserving real counts (`minItems >= 5`), and reporting any unmapped/extra folders.
+({List<GwynTopicRow> rows, List<String> extraServerFolders}) resolveDocumentariesServerSubTopics(
+  String topicName,
+  List<AggregatedItem> subFolders,
+  Map<String, List<AggregatedItem>> loadedChildren, {
+  int minItems = gwynMinItemsFloor,
+}) {
+  final locked = gwynDocumentariesLockedSubTopics[topicName] ?? const <String>[];
+  final lockedLower = locked.map((s) => s.toLowerCase()).toSet();
+  final rows = <GwynTopicRow>[];
+  final extra = <String>[];
+
+  for (final targetName in locked) {
+    final matches = subFolders.where(
+      (f) => f.name.trim().toLowerCase() == targetName.toLowerCase(),
+    );
+    if (matches.isEmpty) continue;
+    final folder = matches.first;
+    final kids = loadedChildren[folder.id] ?? const [];
+    if (kids.length >= minItems) {
+      rows.add(GwynTopicRow(title: targetName, items: gwynSortByPopularityOrRating(kids)));
+    }
+  }
+
+  for (final f in subFolders) {
+    if (!lockedLower.contains(f.name.trim().toLowerCase())) {
+      extra.add(f.name);
+    }
+  }
+  return (rows: rows, extraServerFolders: extra);
+}
+
+/// Backward-compatible wrapper used in existing unit tests when only item lists are provided.
 List<GwynTopicRow> buildDocumentariesSubTopicRows(
   String topicName,
   List<AggregatedItem> items, {
   int minItems = gwynMinItemsFloor,
 }) {
-  final rules = gwynDocumentariesSubTopics[topicName];
-  if (rules == null || items.isEmpty) return const [];
-
+  final locked = gwynDocumentariesLockedSubTopics[topicName];
+  if (locked == null || items.isEmpty) return const [];
   final rows = <GwynTopicRow>[];
-  for (final entry in rules.entries) {
-    final kws = entry.value;
+  for (final subName in locked) {
+    final subLower = subName.toLowerCase();
     final matched = items.where((item) {
+      final parentName = (item.rawData['ParentName'] ?? '').toString().toLowerCase();
       final hay = '${item.name} ${item.overview ?? ''}'.toLowerCase();
-      return kws.any(hay.contains);
+      return parentName == subLower ||
+          subLower.split(RegExp(r'[\s&]+')).any((tok) => tok.length >= 4 && hay.contains(tok));
     }).toList();
     if (matched.length >= minItems) {
-      rows.add(GwynTopicRow(title: entry.key, items: matched));
+      rows.add(GwynTopicRow(title: subName, items: matched));
     }
   }
   return rows;
 }
 
-/// Orders Channel Detail items into ROW 1 = Top 10 Movies, ROW 2 = Top 10 Series.
-List<GwynTopicRow> buildChannelTop10Rows(List<AggregatedItem> items) {
-  final ranked = gwynSortByPopularityOrRating(items);
-  final movies = ranked
-      .where((i) => (i.type ?? '').toLowerCase() == 'movie')
-      .take(10)
-      .toList();
-  final series = ranked
-      .where((i) => (i.type ?? '').toLowerCase() == 'series')
-      .take(10)
-      .toList();
+/// Orders Channel Detail items into ROW 1 = Top 10 Movies, ROW 2 = Top 10 Series (C3).
+List<GwynTopicRow> buildChannelTop10RowsFromQueries({
+  required List<AggregatedItem> movieItems,
+  required List<AggregatedItem> seriesItems,
+}) {
+  final movies = gwynSortByPopularityOrRating(
+    movieItems.where((i) => (i.type ?? '').toLowerCase() == 'movie').toList(),
+  ).take(10).toList();
+  final series = gwynSortByPopularityOrRating(
+    seriesItems.where((i) => (i.type ?? '').toLowerCase() == 'series').toList(),
+  ).take(10).toList();
   return [
     if (movies.isNotEmpty) GwynTopicRow(title: 'Top 10 Movies', items: movies),
     if (series.isNotEmpty) GwynTopicRow(title: 'Top 10 Series', items: series),
   ];
 }
+
+/// Orders combined Channel Detail items into ROW 1 = Top 10 Movies, ROW 2 = Top 10 Series.
+List<GwynTopicRow> buildChannelTop10Rows(List<AggregatedItem> items) =>
+    buildChannelTop10RowsFromQueries(movieItems: items, seriesItems: items);
 
 /// Filters out Browse sub-folders whose known child count is below [minItems].
 List<AggregatedItem> filterBrowseMinItems(
@@ -342,7 +331,7 @@ DateTime _dateMeta(AggregatedItem item) {
   return DateTime(1900);
 }
 
-/// B1: Real popularity/rating ranking (CommunityRating desc -> CriticRating desc -> Year desc -> Name).
+/// B1/C3: Real popularity/rating ranking (CommunityRating desc -> CriticRating desc -> Year desc -> Name).
 List<AggregatedItem> gwynSortByPopularityOrRating(List<AggregatedItem> items) {
   final copy = [...items];
   copy.sort((a, b) {
@@ -357,7 +346,7 @@ List<AggregatedItem> gwynSortByPopularityOrRating(List<AggregatedItem> items) {
   return copy;
 }
 
-/// B1: Real New ranking (DateCreated / PremiereDate desc -> ProductionYear desc -> Name).
+/// B1/C3: Real New ranking (DateCreated / PremiereDate desc -> Name).
 List<AggregatedItem> gwynSortByNew(List<AggregatedItem> items) {
   final copy = [...items];
   copy.sort((a, b) {
@@ -368,27 +357,47 @@ List<AggregatedItem> gwynSortByNew(List<AggregatedItem> items) {
   return copy;
 }
 
-/// B2: Canonical British services for Britannia By Service grouping (>=5, strict-GB).
+/// C4: Exact locked 8 British services for Britannia By Service grouping (>=5, strict-GB).
 const List<String> gwynBritanniaServices = [
+  'BBC iPlayer',
+  'ITVX',
+  'Channel 4',
   'BritBox',
   'Acorn TV',
-  'BBC',
+  'BBC Select',
   'PBS Masterpiece',
-  'ITV',
-  'Channel 4',
-  'Sky',
-  'Channel 5',
+  'MHz Choice',
 ];
 
+bool _isGbToken(String s) {
+  final v = s.trim().toLowerCase();
+  return v == 'gb' ||
+      v == 'uk' ||
+      v == 'united kingdom' ||
+      v == 'great britain' ||
+      v == 'england' ||
+      v == 'scotland' ||
+      v == 'wales' ||
+      v == 'northern ireland';
+}
+
+/// C4 Strict-GB rule:
+/// ProductionLocations MUST be present and non-empty, primary location (index 0)
+/// MUST be GB/UK (no non-GB primary location; missing ProductionLocations is EXCLUDED),
+/// and British Documentaries are excluded everywhere in Britannia.
 bool gwynIsStrictGbItem(AggregatedItem item) {
+  final lowerName = item.name.toLowerCase();
+  if (lowerName.contains('british documentaries')) return false;
+  final genres = (item.rawData['Genres'] as List?)
+          ?.map((e) => e.toString().toLowerCase())
+          .toList() ??
+      const [];
+  if (genres.contains('documentary')) return false;
+
   final locs = item.rawData['ProductionLocations'];
-  if (locs is List && locs.isNotEmpty) {
-    return locs.any((l) {
-      final s = l.toString().toLowerCase();
-      return s == 'gb' || s == 'uk' || s.contains('united kingdom') || s.contains('britain');
-    });
-  }
-  return true; // Curated Britannia folder items without explicit ProductionLocations remain eligible.
+  if (locs is! List || locs.isEmpty) return false;
+  final primary = locs.first.toString();
+  return _isGbToken(primary);
 }
 
 List<AggregatedItem> filterByMediaType(List<AggregatedItem> items, String targetType) {
@@ -396,7 +405,7 @@ List<AggregatedItem> filterByMediaType(List<AggregatedItem> items, String target
   return items.where((i) => (i.type ?? '').toLowerCase() == t).toList();
 }
 
-/// B2: Groups Britannia folders/items by service (>= minItems, strict-GB).
+/// C4: Groups Britannia folders/items by the locked 8 services (>= minItems, strict-GB).
 List<GwynTopicRow> buildBritanniaServiceGroups(
   List<AggregatedItem> folders,
   Map<String, List<AggregatedItem>> loadedChildren, {
@@ -405,27 +414,42 @@ List<GwynTopicRow> buildBritanniaServiceGroups(
   final rows = <GwynTopicRow>[];
   for (final service in gwynBritanniaServices) {
     final sLower = service.toLowerCase();
-    final matchingFolder = folders.where((f) => f.name.toLowerCase().contains(sLower)).toList();
     final collected = <AggregatedItem>[];
-    for (final f in matchingFolder) {
+
+    // Match explicit service folders (excluding British Documentaries)
+    final matchingFolders = folders.where((f) {
+      final fn = f.name.toLowerCase();
+      return !fn.contains('documentar') && (fn == sLower || fn.contains(sLower));
+    });
+    for (final f in matchingFolders) {
       final kids = loadedChildren[f.id] ?? const [];
-      collected.addAll(kids.where(gwynIsStrictGbItem));
-    }
-    if (collected.length < minItems) {
-      // Also scan all loaded children studios/tags
-      for (final kids in loadedChildren.values) {
-        for (final item in kids) {
-          if (!gwynIsStrictGbItem(item)) continue;
-          final studios = (item.rawData['Studios'] as List?)
-                  ?.map((e) => (e is Map ? e['Name'] : e).toString().toLowerCase())
-                  .toList() ??
-              const [];
-          if (studios.any((st) => st.contains(sLower)) && !collected.any((c) => c.id == item.id)) {
-            collected.add(item);
-          }
+      for (final item in kids) {
+        if (gwynIsStrictGbItem(item) && !collected.any((c) => c.id == item.id)) {
+          collected.add(item);
         }
       }
     }
+
+    // Also match Studios / Tags across loaded Britannia folders
+    for (final f in folders) {
+      if (f.name.toLowerCase().contains('documentar')) continue;
+      final kids = loadedChildren[f.id] ?? const [];
+      for (final item in kids) {
+        if (!gwynIsStrictGbItem(item) || collected.any((c) => c.id == item.id)) continue;
+        final studios = (item.rawData['Studios'] as List?)
+                ?.map((e) => (e is Map ? e['Name'] : e).toString().toLowerCase())
+                .toList() ??
+            const [];
+        final tags = (item.rawData['Tags'] as List?)
+                ?.map((e) => e.toString().toLowerCase())
+                .toList() ??
+            const [];
+        if (studios.any((st) => st.contains(sLower)) || tags.any((tg) => tg.contains(sLower))) {
+          collected.add(item);
+        }
+      }
+    }
+
     if (collected.length >= minItems) {
       rows.add(GwynTopicRow(title: service, items: gwynSortByPopularityOrRating(collected)));
     }
@@ -433,18 +457,28 @@ List<GwynTopicRow> buildBritanniaServiceGroups(
   return rows;
 }
 
-/// B3: Resolves Anime genre tiles with real counts >= minItems; hides + reports no-data tiles.
-({List<({AggregatedItem folder, int count})> visible, List<String> hidden}) resolveAnimeGenreTiles(
+/// C5: Resolves Anime genre tiles with real counts >= minItems, hiding <5/no-data tiles,
+/// AND computes full reconciliation diff (server folders without tile, tiles without folder).
+({
+  List<({AggregatedItem folder, int count})> visible,
+  List<String> hidden,
+  List<String> tilesWithoutServerFolder,
+  List<String> serverFoldersWithoutTile,
+}) resolveAnimeGenreTiles(
   List<AggregatedItem> folders,
   Map<String, List<AggregatedItem>> loadedChildren, {
   int minItems = gwynMinItemsFloor,
 }) {
   final visible = <({AggregatedItem folder, int count})>[];
   final hidden = <String>[];
+  final tilesWithoutServerFolder = <String>[];
+  final tileLower = gwynAnimeTileGenres.map((g) => g.toLowerCase()).toSet();
+
   for (final genre in gwynAnimeTileGenres) {
     final match = folders.where((f) => f.name.toLowerCase() == genre.toLowerCase()).toList();
     if (match.isEmpty) {
       hidden.add(genre);
+      tilesWithoutServerFolder.add(genre);
       continue;
     }
     final folder = match.first;
@@ -454,13 +488,38 @@ List<GwynTopicRow> buildBritanniaServiceGroups(
     if (count >= minItems) {
       visible.add((folder: folder, count: count));
     } else {
-      hidden.add(genre);
+      hidden.add('$genre ($count)');
     }
   }
-  return (visible: visible, hidden: hidden);
+
+  final serverFoldersWithoutTile = folders
+      .map((f) => f.name)
+      .where((name) => !tileLower.contains(name.toLowerCase()))
+      .toList();
+
+  return (
+    visible: visible,
+    hidden: hidden,
+    tilesWithoutServerFolder: tilesWithoutServerFolder,
+    serverFoldersWithoutTile: serverFoldersWithoutTile,
+  );
 }
 
-/// B4: Locked per-profile Home row specs (Chris = 5 rows, Katie = 12 rows incl. Continue Watching).
+/// C6: Filters and orders Awen topics: Gaia first, Sound Healing cut.
+List<AggregatedItem> gwynOrderAwenTopics(List<AggregatedItem> topics) {
+  final filtered = topics
+      .where((f) => !f.name.toLowerCase().contains('sound healing'))
+      .toList();
+  return [
+    ...filtered.where((f) => f.name.trim().toLowerCase() == 'gaia'),
+    ...filtered.where((f) => f.name.trim().toLowerCase() != 'gaia'),
+  ];
+}
+
+/// C2: Locked per-profile Home row specs.
+/// Chris (5 rows incl. CW): Trending Movies, Trending Series, New Movies, New Series.
+/// Katie (14 rows incl. CW): adds British Series, British Movies, Gaia, Spirituality,
+/// Paranormal, True Crime, Hidden History, Ancient Civilizations, UFOs & Aliens.
 class GwynHomeRowSpec {
   final String id;
   final String title;
@@ -498,28 +557,25 @@ List<GwynHomeRowSpec> gwynHomeRowSpecsForProfile({required bool isKatie}) {
       sortBy: 'CommunityRating,PremiereDate',
       sortOrder: 'Descending',
     ),
+    GwynHomeRowSpec(
+      id: 'gwyn_new_movies',
+      title: 'New Movies',
+      libraryHint: 'movies',
+      includeItemType: 'Movie',
+      sortBy: 'DateCreated,PremiereDate',
+      sortOrder: 'Descending',
+    ),
+    GwynHomeRowSpec(
+      id: 'gwyn_new_series',
+      title: 'New Series',
+      libraryHint: 'series',
+      includeItemType: 'Series',
+      sortBy: 'DateCreated,PremiereDate',
+      sortOrder: 'Descending',
+    ),
   ];
-  if (!isKatie) {
-    return const [
-      ...base,
-      GwynHomeRowSpec(
-        id: 'gwyn_new_movies',
-        title: 'New Movies',
-        libraryHint: 'movies',
-        includeItemType: 'Movie',
-        sortBy: 'DateCreated,PremiereDate',
-        sortOrder: 'Descending',
-      ),
-      GwynHomeRowSpec(
-        id: 'gwyn_new_series',
-        title: 'New Series',
-        libraryHint: 'series',
-        includeItemType: 'Series',
-        sortBy: 'DateCreated,PremiereDate',
-        sortOrder: 'Descending',
-      ),
-    ];
-  }
+  if (!isKatie) return base;
+
   return const [
     ...base,
     GwynHomeRowSpec(
@@ -540,7 +596,7 @@ List<GwynHomeRowSpec> gwynHomeRowSpecsForProfile({required bool isKatie}) {
     ),
     GwynHomeRowSpec(
       id: 'gwyn_awen_gaia',
-      title: 'Gaia (from Awen)',
+      title: 'Gaia',
       libraryHint: 'awen',
       subfolderHint: 'gaia',
       sortBy: 'CommunityRating,PremiereDate',
@@ -548,7 +604,7 @@ List<GwynHomeRowSpec> gwynHomeRowSpecsForProfile({required bool isKatie}) {
     ),
     GwynHomeRowSpec(
       id: 'gwyn_awen_spirituality',
-      title: 'Spirituality (from Awen)',
+      title: 'Spirituality',
       libraryHint: 'awen',
       subfolderHint: 'spirituality',
       sortBy: 'CommunityRating,PremiereDate',

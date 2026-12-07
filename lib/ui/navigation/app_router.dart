@@ -373,53 +373,46 @@ final appRouter = GoRouter(
       path: Destinations.libraryBrowse,
       builder: (context, state) {
         final libraryId = state.pathParameters['libraryId']!;
-        final typesParam = state.uri.queryParameters['types'];
-        final includeItemTypes = typesParam
+        final idsParam = state.uri.queryParameters['ids'];
+        final libraryIds = idsParam
             ?.split(',')
             .map(Uri.decodeComponent)
+            .where((s) => s.isNotEmpty)
             .toList();
-        final favoritesOnly = state.uri.queryParameters['favorites'] == '1';
-        if (!favoritesOnly && includeItemTypes == null) {
-          return GwynHubScreen(
-            libraryId: libraryId,
-            serverId: state.uri.queryParameters['serverId'],
-            libraryName: state.uri.queryParameters['name'],
-          );
-        }
-        return LibraryBrowseScreen(
+        return GwynHubScreen(
           libraryId: libraryId,
+          libraryIds: libraryIds,
           serverId: state.uri.queryParameters['serverId'],
-          includeItemTypes: includeItemTypes,
-          favoritesOnly: favoritesOnly,
+          libraryName: state.uri.queryParameters['name'],
         );
       },
       routes: [
         GoRoute(
           path: 'genres',
-          builder: (context, state) {
-            final libraryId = state.pathParameters['libraryId']!;
-            return LibraryGenresScreen(libraryId: libraryId);
-          },
+          redirect: (context, state) => Destinations.libraryBrowse.replaceAll(
+            ':libraryId',
+            state.pathParameters['libraryId']!,
+          ),
         ),
         GoRoute(
           path: 'letters',
-          builder: (context, state) {
-            final libraryId = state.pathParameters['libraryId']!;
-            return LibraryLettersScreen(libraryId: libraryId);
-          },
+          redirect: (context, state) => Destinations.libraryBrowse.replaceAll(
+            ':libraryId',
+            state.pathParameters['libraryId']!,
+          ),
         ),
         GoRoute(
           path: 'suggestions',
-          builder: (context, state) {
-            final libraryId = state.pathParameters['libraryId']!;
-            return LibrarySuggestionsScreen(libraryId: libraryId);
-          },
+          redirect: (context, state) => Destinations.libraryBrowse.replaceAll(
+            ':libraryId',
+            state.pathParameters['libraryId']!,
+          ),
         ),
       ],
     ),
     GoRoute(
       path: Destinations.allGenres,
-      builder: (context, state) => const AllGenresScreen(),
+      redirect: (context, state) => Destinations.home,
     ),
     GoRoute(
       path: Destinations.calendar,
@@ -433,14 +426,14 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: Destinations.allFavorites,
-      builder: (context, state) => const FavoritesScreen(),
+      redirect: (context, state) => Destinations.home,
     ),
     GoRoute(
       path: Destinations.folderBrowse,
       builder: (context, state) {
         final folderId = state.pathParameters['folderId']!;
         final serverId = state.uri.queryParameters['serverId'];
-        return FolderBrowseScreen(folderId: folderId, serverId: serverId);
+        return GwynHubScreen(libraryId: folderId, serverId: serverId);
       },
     ),
     GoRoute(

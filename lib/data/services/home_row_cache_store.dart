@@ -63,21 +63,49 @@ class HomeRowCacheStore {
   /// Persists the populated, non-placeholder rows under [cacheKey].
   /// R4: an empty list never clears an existing last-good cache.
   Future<void> write(String cacheKey, List<HomeRow> rows) {
-    final serializable = rows
-        .where(
-          (r) => !r.isLoading && r.items.isNotEmpty && !isTimeBound(r.rowType),
-        )
-        .map(_rowToJson)
-        .toList(growable: false);
-    if (serializable.isEmpty) {
+    final freshById = <String, HomeRow>{
+      for (final r in rows)
+        if (!r.isLoading && r.items.isNotEmpty && !isTimeBound(r.rowType)) r.id: r,
+    };
+    if (freshById.isEmpty) {
       return Future.value();
     }
-    final envelope = {
-      'key': cacheKey,
-      'savedAt': DateTime.now().millisecondsSinceEpoch,
-      'rows': serializable,
-    };
-    return _lastWrite = _lastWrite.then((_) => _writeEnvelope(cacheKey, envelope));
+    return _lastWrite = _lastWrite.then((_) async {
+      final existing = await read(cacheKey);
+      final merged = <HomeRow>[];
+      final seenIds = <String>{};
+      if (existing != null) {
+        for (final prevRow in existing) {
+          if (prevRow.items.isEmpty) continue;
+          seenIds.add(prevRow.id);
+          final freshRow = freshById[prevRow.id];
+          if (freshRow == null ||
+              !gwynPassesRowCountGuard(
+                lastGoodCount: prevRow.items.length,
+                freshCount: freshRow.items.length,
+              )) {
+            merged.add(prevRow);
+          } else {
+            merged.add(freshRow);
+          }
+        }
+      }
+      for (final freshRow in rows) {
+        if (!freshRow.isLoading &&
+            freshRow.items.isNotEmpty &&
+            !isTimeBound(freshRow.rowType) &&
+            seenIds.add(freshRow.id)) {
+          merged.add(freshRow);
+        }
+      }
+      if (merged.isEmpty) return;
+      final envelope = {
+        'key': cacheKey,
+        'savedAt': DateTime.now().millisecondsSinceEpoch,
+        'rows': merged.map(_rowToJson).toList(growable: false),
+      };
+      await _writeEnvelope(cacheKey, envelope);
+    });
   }
 
   Future<void> _writeEnvelope(

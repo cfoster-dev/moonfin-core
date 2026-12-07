@@ -32,6 +32,7 @@ import '../../widgets/login_scaffold.dart';
 import '../../widgets/overlay_sheet.dart';
 import '../../widgets/server_type_icon.dart';
 import '../../../gwyn/gwyn_catalog_rules.dart';
+import '../../../preference/user_preferences.dart';
 import 'add_server_dialog.dart';
 
 final _kAccent = AppColorScheme.accent;
@@ -795,8 +796,12 @@ class _ServerSelectScreenState extends State<ServerSelectScreen> {
     if (_isAddDialogOpen) return;
     _isAddDialogOpen = true;
     _diagnosticsAfterDialog = null;
-    final defaultAddress = _webDefaultServerUrl ?? gwynServerPrefillUrl;
-    _addressController.text = defaultAddress ?? '';
+    final savedAddress = GetIt.instance.isRegistered<UserPreferences>()
+        ? GetIt.instance<UserPreferences>().get(UserPreferences.gwynServerAddressOverride)
+        : '';
+    final defaultAddress = _webDefaultServerUrl ??
+        (savedAddress.isNotEmpty ? savedAddress : gwynServerPrefillUrl);
+    _addressController.text = defaultAddress;
     _addressController.selection = TextSelection.collapsed(
       offset: _addressController.text.length,
     );
@@ -813,6 +818,13 @@ class _ServerSelectScreenState extends State<ServerSelectScreen> {
     if (!mounted) return;
     switch (outcome) {
       case AddServerSaved(:final serverId):
+        final entered = _addressController.text.trim();
+        if (entered.isNotEmpty && GetIt.instance.isRegistered<UserPreferences>()) {
+          GetIt.instance<UserPreferences>().set(
+            UserPreferences.gwynServerAddressOverride,
+            entered,
+          );
+        }
         _addressController.clear();
         context.go('${Destinations.server}?serverId=$serverId');
       case AddServerPlexSignIn(:final address):

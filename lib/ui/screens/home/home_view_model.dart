@@ -2009,11 +2009,12 @@ class HomeViewModel extends ChangeNotifier {
         final specs = gwynHomeRowSpecsForProfile(isKatie: isKatie);
         final rows = <HomeRow>[];
         for (final spec in specs) {
-          final libMatch = views.where(
-            (v) => v.name.toLowerCase().contains(spec.libraryHint),
+          final lib = gwynFindLibraryByRole(
+            views,
+            spec.libraryHint,
+            (v) => v.name,
           );
-          if (libMatch.isEmpty) continue;
-          final lib = libMatch.first;
+          if (lib == null) continue;
           String parentId = lib.id;
           if (spec.subfolderHint != null) {
             final subRes = await _client.itemsApi.getItems(
