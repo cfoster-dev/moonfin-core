@@ -18,8 +18,8 @@ const String arcadeDisplayFont = 'Jersey10';
 /// The After Hours palette.
 abstract final class K {
   static const night = Color(0xFF0C0A1F);
-  static const blue = Color(0xFF00A4DC);
-  static const purple = Color(0xFFAA5CC3);
+  static const blue = Color(0xFF34F5A5);
+  static const purple = Color(0xFF34F5A5);
   static const gold = Color(0xFFFFC94A);
   static const coral = Color(0xFFFF6B85);
   static const mint = Color(0xFF5EF2C0);

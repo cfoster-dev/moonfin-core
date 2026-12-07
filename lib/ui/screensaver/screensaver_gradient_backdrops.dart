@@ -80,7 +80,7 @@ List<Color> _getColors(ScreensaverBackdrop backdrop, [double pulse = 0.0]) {
       return const [
         Color(0xFF1A0526), // Midnight plum
         Color(0xFF6B2087), // Royal violet
-        Color(0xFFAA5CC3), // Vivid magenta
+        Color(0xFF34F5A5), // Vivid magenta
         Color(0xFF9C62C5), // Moonfin violet
         Color(0xFF7672CB), // Lavender blue
         Color(0xFF3A8CD4), // Sky cerulean

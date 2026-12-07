@@ -20,6 +20,7 @@ class DeepLinkService {
     _subscription?.cancel();
     // uriLinkStream replays the launch link before live ones, so this is both
     // the cold-start and the warm path.
+    if (PlatformDetection.isTV || PlatformDetection.isAppleTV) return;
     _subscription = AppLinks().uriLinkStream.listen(
       (uri) {
         final route = routeForDeepLink(uri);

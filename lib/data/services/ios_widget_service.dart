@@ -529,7 +529,15 @@ class IosWidgetService {
 
   static Future<void> _clearCache([String? keepOwner]) async {
     final generation = _generation;
-    await _channel.invokeMethod<void>('clear', keepOwner);
+    try {
+      try {
+      await _channel.invokeMethod<void>('clear', keepOwner);
+    } on MissingPluginException {
+      // tvOS runner does not register iOS widget channel.
+    }
+    } on MissingPluginException {
+      // tvOS runner does not register iOS widget channel.
+    }
     if (generation == _generation) _clearRequired = false;
   }
 

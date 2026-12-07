@@ -873,7 +873,7 @@ void main() async {
   if (PlatformDetection.isFlatpak) installFlatpakPortals();
   if (PlatformDetection.isSnap) installSnapPortals();
   configureHttpOverrides();
-  ScrollSensitivityBinding.ensureInitialized();
+  try { WidgetsBinding.instance; } catch (_) { ScrollSensitivityBinding.ensureInitialized(); }
   MacosTouchInput.install();
 
   // Pre-warms the liquid_glass_widgets shader programs so the first glass
@@ -1104,7 +1104,9 @@ Future<void> _initDeferredStartupServices(UserPreferences prefs) async {
   // Starts the native download engine and re-attaches to any downloads that
   // ran while the app was suspended or dead. No-op where unsupported.
   try {
-    await GetIt.instance<BackgroundDownloadCoordinator>().ensureInitialized();
+    if (!PlatformDetection.isTV && !PlatformDetection.isAppleTV) {
+      await GetIt.instance<BackgroundDownloadCoordinator>().ensureInitialized();
+    }
   } catch (_) {}
 
   try {

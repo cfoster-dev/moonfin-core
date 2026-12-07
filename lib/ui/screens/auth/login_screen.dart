@@ -436,7 +436,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (abs is! AbsMediaServerClient || _isLoading) return;
     final l10n = AppLocalizations.of(context);
     setState(() => _errorMessage = null);
-    _openIdLinks ??= AppLinks().uriLinkStream.listen(
+    if (!PlatformDetection.isTV && !PlatformDetection.isAppleTV) _openIdLinks ??= AppLinks().uriLinkStream.listen(
       (link) => unawaited(_onOpenIdLink(link)),
       onError: (_) {},
     );

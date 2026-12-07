@@ -1,3 +1,4 @@
+import '../../../gwyn/gwyn_catalog_rules.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -1987,7 +1988,76 @@ class HomeViewModel extends ChangeNotifier {
     }
   }
 
-  Future<List<HomeRow>> _loadLatestMediaRows() {
+  Future<List<HomeRow>> _loadLatestMediaRows() async {
+    try {
+      final viewsRepo = GetIt.instance<UserViewsRepository>();
+      final views = await viewsRepo.getAllViewsIncludingHidden();
+      if (views.isNotEmpty) {
+        final isKatie = views.any((v) {
+              final n = v.name.toLowerCase();
+              return n.contains('awen') || n.contains('britannia') || n.contains('documentar');
+            });
+        final specs = gwynHomeRowSpecsForProfile(isKatie: isKatie);
+        final rows = <HomeRow>[];
+        for (final spec in specs) {
+          final libMatch = views.where(
+            (v) => v.name.toLowerCase().contains(spec.libraryHint),
+          );
+          if (libMatch.isEmpty) continue;
+          final lib = libMatch.first;
+          String parentId = lib.id;
+          if (spec.subfolderHint != null) {
+            final subRes = await _client.itemsApi.getItems(
+              parentId: lib.id,
+              recursive: false,
+              limit: 60,
+            );
+            final subList = (subRes['Items'] as List?) ?? const [];
+            final subMatch = subList.whereType<Map<String, dynamic>>().where(
+              (m) => (m['Name'] ?? '').toString().toLowerCase().contains(spec.subfolderHint!),
+            );
+            if (subMatch.isEmpty) continue;
+            parentId = (subMatch.first['Id'] ?? '').toString();
+          }
+          final res = await _client.itemsApi.getItems(
+            parentId: parentId,
+            recursive: spec.subfolderHint == null,
+            includeItemTypes: spec.includeItemType != null ? [spec.includeItemType!] : null,
+            sortBy: spec.sortBy,
+            sortOrder: spec.sortOrder,
+            limit: 20,
+            enableTotalRecordCount: false,
+          );
+          final rawItems = (res['Items'] as List?) ?? const [];
+          var items = rawItems
+              .whereType<Map<String, dynamic>>()
+              .map((m) => AggregatedItem(
+                    id: (m['Id'] ?? '').toString(),
+                          serverId: _serverId,
+                    rawData: m,
+                  ))
+              .where((i) => i.id.isNotEmpty)
+              .toList();
+          if (spec.sortBy.startsWith('DateCreated')) {
+            items = gwynSortByNew(items);
+          } else {
+            items = gwynSortByPopularityOrRating(items);
+          }
+          if (items.isEmpty) continue;
+          rows.add(
+            HomeRow(
+              id: spec.id,
+              title: spec.title,
+              rowType: HomeRowType.latestMedia,
+              items: items,
+            ),
+          );
+        }
+        if (rows.isNotEmpty) return rows;
+      }
+    } catch (e) {
+      debugPrint('[GwynHome] Profile home rows fallback: $e');
+    }
     return _loadRecentRows(
       load: (lib, type) =>
           _dataSource.loadLatestMedia(lib.id, lib.name, _serverId, type),

@@ -75,8 +75,8 @@ const _warningText = Color(0xFFFFD27A);
 
 ({Color tile, Color glyph}) _serverTint(ServerType type) => switch (type) {
   ServerType.jellyfin => (
-    tile: const Color(0x29AA5CC3),
-    glyph: const Color(0xFFC88BE0),
+    tile: const Color(0x2934F5A5),
+    glyph: const Color(0xFF34F5A5),
   ),
   ServerType.emby => (
     tile: const Color(0x2452B54B),

@@ -185,6 +185,7 @@ class UserPreferences extends ChangeNotifier {
     _migrateSystemImePreference();
     _skipTvDownloadCarryOnFreshInstall();
     seedHideDescriptionTogglesFromLegacy();
+    _migrateGwynDefaultsV1();
   }
 
   // Android TV's download opt-in was once a switch of its own, kept on the
@@ -1223,6 +1224,51 @@ class UserPreferences extends ChangeNotifier {
     }
   }
 
+  static const _gwynMigratedKeyPrefix = 'gwyn_prefs_migrated_v3';
+
+  /// B4/B5: Migrates existing profiles to Gwyn defaults (Folder View off,
+  /// grouping on, Collections rows off, focus color = Gwyn accent, seeded Home).
+  void _migrateGwynDefaultsV1() {
+    migrateGwynDefaultsForScope(null);
+    final scope = _activeProfileScopeSuffix();
+    if (scope != null) {
+      migrateGwynDefaultsForScope(scope);
+    }
+  }
+
+  void migrateGwynDefaultsForScope(String? scope) {
+    final flagKey = scope == null
+        ? _gwynMigratedKeyPrefix
+        : '${_gwynMigratedKeyPrefix}_$scope';
+    if (_store.getBool(flagKey) == true) return;
+
+    Preference<T> scoped<T>(Preference<T> pref) =>
+        scope == null ? pref : pref.withKey('${pref.key}_$scope');
+
+    _store.set(scoped(navbarPosition), NavbarPosition.top);
+    _store.set(scoped(navbarAlwaysExpanded), true);
+    _store.set(scoped(focusColor), AppTheme.themeDefault);
+    _store.set(scoped(displayCollectionsRows), false);
+    _store.set(scoped(visualTheme), VisualThemeId.moonfin);
+    _store.set(scoped(showLibrariesIndividually), true);
+    _store.set(scoped(groupItemsIntoCollections), true);
+    _store.set(
+      scoped(homeSectionsJson),
+      HomeSectionConfig.toJsonString(const [
+        HomeSectionConfig(type: HomeSectionType.resume, enabled: true, order: 0),
+        HomeSectionConfig(type: HomeSectionType.latestMedia, enabled: true, order: 1),
+      ]),
+    );
+
+    // Force any stored per-library folderView keys off
+    for (final key in _store.keys.toList()) {
+      if (key.startsWith('pref_library_folder_view_')) {
+        _store.setBool(key, false);
+      }
+    }
+    _store.setBool(flagKey, true);
+  }
+
   Future<void> _migrateHomeRowsFor(String scope) async {
     final scoped = homeRows.withKey('${homeRows.key}_$scope');
     if (_store.containsKey(scoped.key)) return;
@@ -2112,7 +2158,7 @@ class UserPreferences extends ChangeNotifier {
 
   static final focusColor = EnumPreference(
     key: 'focus_color',
-    defaultValue: AppTheme.white,
+    defaultValue: AppTheme.themeDefault,
     values: AppTheme.values,
   );
 
@@ -2539,7 +2585,7 @@ class UserPreferences extends ChangeNotifier {
 
   static final navbarAlwaysExpanded = Preference(
     key: 'pref_navbar_always_expanded',
-    defaultValue: false,
+    defaultValue: true,
   );
 
   static final showSeerrButton = Preference(
@@ -2601,11 +2647,7 @@ class UserPreferences extends ChangeNotifier {
 
   static final navbarPosition = EnumPreference(
     key: 'pref_navbar_position',
-    defaultValue:
-        PlatformDetection.useMobileUi &&
-            (!PlatformDetection.isWeb || PreviewMode.active)
-        ? NavbarPosition.bottom
-        : NavbarPosition.top,
+    defaultValue: NavbarPosition.top,
     values: NavbarPosition.values,
   );
 

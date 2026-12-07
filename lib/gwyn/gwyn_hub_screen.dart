@@ -118,9 +118,9 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
         }
       }
       final folders = await _fetchChildren(widget.libraryId, limit: 100);
-      // Preload first 6 sections for instant row rendering
-      for (final f in folders.take(6)) {
-        await _fetchChildren(f.id, limit: 30);
+      // Preload folders for accurate counts, Britannia By Service, and Anime genre tiles
+      for (final f in folders.take(45)) {
+        await _fetchChildren(f.id, limit: 40);
       }
       if (!mounted) return;
       setState(() {
@@ -141,7 +141,11 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       _selectedSubTitle = folder.name;
       _selectedSubId = folder.id;
     });
-    await _fetchChildren(folder.id, limit: 80);
+    await Future.wait([
+      _fetchChildren(folder.id, limit: 80, sortBy: 'CommunityRating,PremiereDate', sortOrder: 'Descending'),
+      _fetchChildren(folder.id, limit: 80, sortBy: 'DateCreated,PremiereDate', sortOrder: 'Descending'),
+      _fetchChildren(folder.id, limit: 80, sortBy: 'SortName', sortOrder: 'Ascending'),
+    ]);
     if (mounted) setState(() {});
   }
 
@@ -288,10 +292,18 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
 
         // Anime Hub: tabs + Browsable Anime Genres TILE SECTION + ANIME·MOVIE / ANIME·SERIES badges
         if (isAnime) ...[
-          _buildAnimeGenreTiles(),
-          const SizedBox(height: 16),
+          if (tabs[safeTab] == 'Overview') ...[
+            _buildAnimeGenreTiles(),
+            const SizedBox(height: 16),
+          ],
           for (final sec in _topFolders)
-            _buildFolderPreviewRow(sec, inAnime: true),
+            _buildFolderPreviewRow(
+              sec,
+              inAnime: true,
+              typeFilter: tabs[safeTab] == 'Anime Series'
+                  ? 'series'
+                  : (tabs[safeTab] == 'Anime Movies' ? 'movie' : null),
+            ),
         ],
 
         // Movies / Series Hubs: Spotlight / Genres / Decades / Browse
@@ -337,39 +349,132 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     );
   }
 
+  Map<String, List<AggregatedItem>> _flatFolderCache() {
+    final out = <String, List<AggregatedItem>>{};
+    for (final f in _topFolders) {
+      final kids = _childrenCache['${f.id}:SortName:Ascending:40'] ??
+          _childrenCache['${f.id}:SortName:Ascending:60'] ??
+          _childrenCache['${f.id}:SortName:Ascending:80'];
+      if (kids != null) out[f.id] = kids;
+    }
+    return out;
+  }
+
   Widget _buildBritanniaBody(String tab) {
+    final loaded = _flatFolderCache();
+    final serviceGroups = buildBritanniaServiceGroups(_topFolders, loaded);
+
+    if (tab == 'By Service') {
+      if (serviceGroups.isEmpty) {
+        return const Text(
+          'No British service groups with >= 5 titles found.',
+          style: TextStyle(color: Colors.white70),
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 14,
+            runSpacing: 14,
+            children: [
+              for (final g in serviceGroups)
+                InkWell(
+                  onTap: () {
+                    final match = _topFolders.where(
+                      (f) => f.name.toLowerCase().contains(g.title.toLowerCase()),
+                    );
+                    if (match.isNotEmpty) {
+                      _selectSubfolder(match.first);
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    width: 210,
+                    height: 112,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: _panel,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0x6634F5A5)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'GB SERVICE · ${g.items.length}',
+                          style: const TextStyle(
+                            color: _green,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.0,
+                          ),
+                        ),
+                        Text(
+                          g.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          for (final g in serviceGroups) _buildPosterRow(g.title, g.items),
+        ],
+      );
+    }
+
+    if (tab == 'Series' || tab == 'Movies') {
+      final target = tab == 'Series' ? 'series' : 'movie';
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final sec in _topFolders)
+            _buildFolderPreviewRow(sec, typeFilter: target, strictGb: true),
+        ],
+      );
+    }
+
+    // Overview: By Service summary + folder rows
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final sec in _topFolders)
-          _buildFolderPreviewRow(sec),
+        for (final g in serviceGroups) _buildPosterRow(g.title, g.items),
+        for (final sec in _topFolders) _buildFolderPreviewRow(sec, strictGb: true),
       ],
     );
   }
 
   Widget _buildAnimeGenreTiles() {
+    final resolved = resolveAnimeGenreTiles(_topFolders, _flatFolderCache());
+    if (resolved.hidden.isNotEmpty) {
+      debugPrint('[GwynAnime] Hidden <5 / no-data genre tiles (${resolved.hidden.length}): ${resolved.hidden.join(", ")}');
+    }
+    if (resolved.visible.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Anime Genres',
-          style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
+        Text(
+          'Anime Genres (${resolved.visible.length})',
+          style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 10),
         Wrap(
           spacing: 10,
           runSpacing: 10,
           children: [
-            for (final genre in gwynAnimeTileGenres)
+            for (final entry in resolved.visible)
               InkWell(
-                onTap: () {
-                  for (final f in _topFolders) {
-                    if (f.name.toLowerCase() == genre.toLowerCase()) {
-                      _selectSubfolder(f);
-                      return;
-                    }
-                  }
-                },
+                onTap: () => _selectSubfolder(entry.folder),
                 borderRadius: BorderRadius.circular(10),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -379,7 +484,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                     border: Border.all(color: const Color(0x5534F5A5)),
                   ),
                   child: Text(
-                    genre,
+                    '${entry.folder.name} (${entry.count})',
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
                   ),
                 ),
@@ -391,13 +496,27 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
   }
 
   Widget _buildSubfolderDetail(String hubTitle) {
-    final items = _childrenCache['${_selectedSubId!}:SortName:Ascending:80'] ?? const [];
+    final sid = _selectedSubId!;
+    final alphaItems = _childrenCache['$sid:SortName:Ascending:80'] ?? const [];
+    final ratingItems = _childrenCache['$sid:CommunityRating,PremiereDate:Descending:80'] ??
+        gwynSortByPopularityOrRating(alphaItems);
+    final newItems = _childrenCache['$sid:DateCreated,PremiereDate:Descending:80'] ??
+        gwynSortByNew(alphaItems);
     final topicName = _selectedSubTitle ?? '';
     final isChannel = hubTitle.toLowerCase().contains('channel') ||
         gwynStreamingChannelNames.contains(topicName);
-    final docRows = buildDocumentariesSubTopicRows(topicName, items);
-    final channelRows = isChannel ? buildChannelTop10Rows(items) : const <GwynTopicRow>[];
+    final docRows = buildDocumentariesSubTopicRows(topicName, ratingItems);
+    final channelRows = isChannel ? buildChannelTop10Rows(ratingItems) : const <GwynTopicRow>[];
     final extraRows = [...channelRows, ...docRows];
+
+    final trending = gwynSortByPopularityOrRating(ratingItems).take(20).toList();
+    final popular = ([...ratingItems]..sort((a, b) {
+          final ca = (a.rawData['CriticRating'] as num?)?.toDouble() ?? (a.rawData['CommunityRating'] as num?)?.toDouble() ?? 0.0;
+          final cb = (b.rawData['CriticRating'] as num?)?.toDouble() ?? (b.rawData['CommunityRating'] as num?)?.toDouble() ?? 0.0;
+          final cmp = cb.compareTo(ca);
+          return cmp != 0 ? cmp : a.name.compareTo(b.name);
+        })).take(20).toList();
+    final newest = gwynSortByNew(newItems).take(20).toList();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(28, 8, 28, 36),
@@ -422,11 +541,12 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
         ),
         const SizedBox(height: 16),
         for (final row in extraRows) _buildPosterRow(row.title, row.items),
-        _buildPosterRow('Trending', items.take(20).toList()),
-        _buildPosterRow('Popular', items.skip(5).take(20).toList()),
+        _buildPosterRow('Trending', trending),
+        _buildPosterRow('Popular', popular),
+        _buildPosterRow('New', newest),
         _buildPosterRow(
           'A–Z',
-          ([...items]..sort((a, b) => a.name.compareTo(b.name))).take(20).toList(),
+          ([...alphaItems]..sort((a, b) => a.name.compareTo(b.name))).take(20).toList(),
         ),
       ],
     );
@@ -481,16 +601,32 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     );
   }
 
-  Widget _buildFolderPreviewRow(AggregatedItem folder, {bool inAnime = false}) {
-    final items = _childrenCache['${folder.id}:SortName:Ascending:30'];
+  Widget _buildFolderPreviewRow(
+    AggregatedItem folder, {
+    bool inAnime = false,
+    String? typeFilter,
+    bool strictGb = false,
+  }) {
+    var items = _childrenCache['${folder.id}:SortName:Ascending:40'];
     if (items == null) {
-      _fetchChildren(folder.id, limit: 30).then((_) {
+      _fetchChildren(folder.id, limit: 40).then((_) {
         if (mounted) setState(() {});
       });
       return const SizedBox.shrink();
     }
+    if (strictGb) {
+      items = items.where(gwynIsStrictGbItem).toList();
+    }
+    if (typeFilter != null) {
+      items = filterByMediaType(items, typeFilter);
+    }
     if (items.isEmpty) return const SizedBox.shrink();
-    return _buildPosterRow(folder.name, items, inAnime: inAnime, onHeaderTap: () => _selectSubfolder(folder));
+    return _buildPosterRow(
+      folder.name,
+      gwynSortByPopularityOrRating(items),
+      inAnime: inAnime,
+      onHeaderTap: () => _selectSubfolder(folder),
+    );
   }
 
   Widget _buildPosterRow(

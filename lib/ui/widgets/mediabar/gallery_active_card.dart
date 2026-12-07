@@ -204,11 +204,15 @@ class _BadgeRow extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (leading != null) ...[leading, const SizedBox(width: 4)],
-          Text(
-            label,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: AppColorScheme.onSurface,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: AppColorScheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

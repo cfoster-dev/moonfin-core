@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -45,6 +46,7 @@ class BackgroundDownloadCoordinator {
   /// only the first call does work. No-op on platforms the plugin doesn't
   /// support.
   Future<void> ensureInitialized() {
+    if (PlatformDetection.isTV || PlatformDetection.isAppleTV) return Future.value();
     if (!isSupported) return Future.value();
     return _initFuture ??= _initialize();
   }
@@ -61,9 +63,13 @@ class BackgroundDownloadCoordinator {
     await ensureInitialized();
     final maxConcurrent = _maxConcurrentDownloads;
     if (_configuredMaxConcurrentDownloads == maxConcurrent) return;
+    try {
     await FileDownloader().configure(
       globalConfig: [(Config.holdingQueue, (maxConcurrent, null, null))],
     );
+    } on MissingPluginException {
+      return;
+    }
     _configuredMaxConcurrentDownloads = maxConcurrent;
   }
 

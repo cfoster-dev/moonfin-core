@@ -283,11 +283,12 @@ List<GwynTopicRow> buildDocumentariesSubTopicRows(
 
 /// Orders Channel Detail items into ROW 1 = Top 10 Movies, ROW 2 = Top 10 Series.
 List<GwynTopicRow> buildChannelTop10Rows(List<AggregatedItem> items) {
-  final movies = items
+  final ranked = gwynSortByPopularityOrRating(items);
+  final movies = ranked
       .where((i) => (i.type ?? '').toLowerCase() == 'movie')
       .take(10)
       .toList();
-  final series = items
+  final series = ranked
       .where((i) => (i.type ?? '').toLowerCase() == 'series')
       .take(10)
       .toList();
@@ -322,4 +323,276 @@ String gwynTypeBadgeLabel(AggregatedItem item, {bool inAnimeHub = false}) {
     return t == 'movie' ? 'ANIME·MOVIE' : 'ANIME·SERIES';
   }
   return t == 'movie' ? 'MOVIE' : 'SERIES';
+}
+
+double _numMeta(AggregatedItem item, String key) {
+  final v = item.rawData[key];
+  if (v is num) return v.toDouble();
+  if (v is String) return double.tryParse(v) ?? 0.0;
+  return 0.0;
+}
+
+DateTime _dateMeta(AggregatedItem item) {
+  final dc = item.rawData['DateCreated']?.toString();
+  final pd = item.rawData['PremiereDate']?.toString();
+  final dt = DateTime.tryParse(dc ?? '') ?? DateTime.tryParse(pd ?? '');
+  if (dt != null) return dt;
+  final y = item.rawData['ProductionYear'];
+  if (y is int && y > 1900) return DateTime(y);
+  return DateTime(1900);
+}
+
+/// B1: Real popularity/rating ranking (CommunityRating desc -> CriticRating desc -> Year desc -> Name).
+List<AggregatedItem> gwynSortByPopularityOrRating(List<AggregatedItem> items) {
+  final copy = [...items];
+  copy.sort((a, b) {
+    final rCmp = _numMeta(b, 'CommunityRating').compareTo(_numMeta(a, 'CommunityRating'));
+    if (rCmp != 0) return rCmp;
+    final cCmp = _numMeta(b, 'CriticRating').compareTo(_numMeta(a, 'CriticRating'));
+    if (cCmp != 0) return cCmp;
+    final yCmp = _numMeta(b, 'ProductionYear').compareTo(_numMeta(a, 'ProductionYear'));
+    if (yCmp != 0) return yCmp;
+    return a.name.compareTo(b.name);
+  });
+  return copy;
+}
+
+/// B1: Real New ranking (DateCreated / PremiereDate desc -> ProductionYear desc -> Name).
+List<AggregatedItem> gwynSortByNew(List<AggregatedItem> items) {
+  final copy = [...items];
+  copy.sort((a, b) {
+    final dCmp = _dateMeta(b).compareTo(_dateMeta(a));
+    if (dCmp != 0) return dCmp;
+    return a.name.compareTo(b.name);
+  });
+  return copy;
+}
+
+/// B2: Canonical British services for Britannia By Service grouping (>=5, strict-GB).
+const List<String> gwynBritanniaServices = [
+  'BritBox',
+  'Acorn TV',
+  'BBC',
+  'PBS Masterpiece',
+  'ITV',
+  'Channel 4',
+  'Sky',
+  'Channel 5',
+];
+
+bool gwynIsStrictGbItem(AggregatedItem item) {
+  final locs = item.rawData['ProductionLocations'];
+  if (locs is List && locs.isNotEmpty) {
+    return locs.any((l) {
+      final s = l.toString().toLowerCase();
+      return s == 'gb' || s == 'uk' || s.contains('united kingdom') || s.contains('britain');
+    });
+  }
+  return true; // Curated Britannia folder items without explicit ProductionLocations remain eligible.
+}
+
+List<AggregatedItem> filterByMediaType(List<AggregatedItem> items, String targetType) {
+  final t = targetType.toLowerCase();
+  return items.where((i) => (i.type ?? '').toLowerCase() == t).toList();
+}
+
+/// B2: Groups Britannia folders/items by service (>= minItems, strict-GB).
+List<GwynTopicRow> buildBritanniaServiceGroups(
+  List<AggregatedItem> folders,
+  Map<String, List<AggregatedItem>> loadedChildren, {
+  int minItems = gwynMinItemsFloor,
+}) {
+  final rows = <GwynTopicRow>[];
+  for (final service in gwynBritanniaServices) {
+    final sLower = service.toLowerCase();
+    final matchingFolder = folders.where((f) => f.name.toLowerCase().contains(sLower)).toList();
+    final collected = <AggregatedItem>[];
+    for (final f in matchingFolder) {
+      final kids = loadedChildren[f.id] ?? const [];
+      collected.addAll(kids.where(gwynIsStrictGbItem));
+    }
+    if (collected.length < minItems) {
+      // Also scan all loaded children studios/tags
+      for (final kids in loadedChildren.values) {
+        for (final item in kids) {
+          if (!gwynIsStrictGbItem(item)) continue;
+          final studios = (item.rawData['Studios'] as List?)
+                  ?.map((e) => (e is Map ? e['Name'] : e).toString().toLowerCase())
+                  .toList() ??
+              const [];
+          if (studios.any((st) => st.contains(sLower)) && !collected.any((c) => c.id == item.id)) {
+            collected.add(item);
+          }
+        }
+      }
+    }
+    if (collected.length >= minItems) {
+      rows.add(GwynTopicRow(title: service, items: gwynSortByPopularityOrRating(collected)));
+    }
+  }
+  return rows;
+}
+
+/// B3: Resolves Anime genre tiles with real counts >= minItems; hides + reports no-data tiles.
+({List<({AggregatedItem folder, int count})> visible, List<String> hidden}) resolveAnimeGenreTiles(
+  List<AggregatedItem> folders,
+  Map<String, List<AggregatedItem>> loadedChildren, {
+  int minItems = gwynMinItemsFloor,
+}) {
+  final visible = <({AggregatedItem folder, int count})>[];
+  final hidden = <String>[];
+  for (final genre in gwynAnimeTileGenres) {
+    final match = folders.where((f) => f.name.toLowerCase() == genre.toLowerCase()).toList();
+    if (match.isEmpty) {
+      hidden.add(genre);
+      continue;
+    }
+    final folder = match.first;
+    final loaded = loadedChildren[folder.id];
+    final rawCount = folder.rawData['ChildCount'] ?? folder.rawData['RecursiveItemCount'];
+    final count = loaded != null ? loaded.length : (rawCount is int ? rawCount : 0);
+    if (count >= minItems) {
+      visible.add((folder: folder, count: count));
+    } else {
+      hidden.add(genre);
+    }
+  }
+  return (visible: visible, hidden: hidden);
+}
+
+/// B4: Locked per-profile Home row specs (Chris = 5 rows, Katie = 12 rows incl. Continue Watching).
+class GwynHomeRowSpec {
+  final String id;
+  final String title;
+  final String libraryHint;
+  final String? subfolderHint;
+  final String? includeItemType;
+  final String sortBy;
+  final String sortOrder;
+  const GwynHomeRowSpec({
+    required this.id,
+    required this.title,
+    required this.libraryHint,
+    this.subfolderHint,
+    this.includeItemType,
+    required this.sortBy,
+    required this.sortOrder,
+  });
+}
+
+List<GwynHomeRowSpec> gwynHomeRowSpecsForProfile({required bool isKatie}) {
+  const base = [
+    GwynHomeRowSpec(
+      id: 'gwyn_trending_movies',
+      title: 'Trending Movies',
+      libraryHint: 'movies',
+      includeItemType: 'Movie',
+      sortBy: 'CommunityRating,PremiereDate',
+      sortOrder: 'Descending',
+    ),
+    GwynHomeRowSpec(
+      id: 'gwyn_trending_series',
+      title: 'Trending Series',
+      libraryHint: 'series',
+      includeItemType: 'Series',
+      sortBy: 'CommunityRating,PremiereDate',
+      sortOrder: 'Descending',
+    ),
+  ];
+  if (!isKatie) {
+    return const [
+      ...base,
+      GwynHomeRowSpec(
+        id: 'gwyn_new_movies',
+        title: 'New Movies',
+        libraryHint: 'movies',
+        includeItemType: 'Movie',
+        sortBy: 'DateCreated,PremiereDate',
+        sortOrder: 'Descending',
+      ),
+      GwynHomeRowSpec(
+        id: 'gwyn_new_series',
+        title: 'New Series',
+        libraryHint: 'series',
+        includeItemType: 'Series',
+        sortBy: 'DateCreated,PremiereDate',
+        sortOrder: 'Descending',
+      ),
+    ];
+  }
+  return const [
+    ...base,
+    GwynHomeRowSpec(
+      id: 'gwyn_british_series',
+      title: 'British Series',
+      libraryHint: 'britannia',
+      includeItemType: 'Series',
+      sortBy: 'CommunityRating,PremiereDate',
+      sortOrder: 'Descending',
+    ),
+    GwynHomeRowSpec(
+      id: 'gwyn_british_movies',
+      title: 'British Movies',
+      libraryHint: 'britannia',
+      includeItemType: 'Movie',
+      sortBy: 'CommunityRating,PremiereDate',
+      sortOrder: 'Descending',
+    ),
+    GwynHomeRowSpec(
+      id: 'gwyn_awen_gaia',
+      title: 'Gaia (from Awen)',
+      libraryHint: 'awen',
+      subfolderHint: 'gaia',
+      sortBy: 'CommunityRating,PremiereDate',
+      sortOrder: 'Descending',
+    ),
+    GwynHomeRowSpec(
+      id: 'gwyn_awen_spirituality',
+      title: 'Spirituality (from Awen)',
+      libraryHint: 'awen',
+      subfolderHint: 'spirituality',
+      sortBy: 'CommunityRating,PremiereDate',
+      sortOrder: 'Descending',
+    ),
+    GwynHomeRowSpec(
+      id: 'gwyn_doc_paranormal',
+      title: 'Paranormal',
+      libraryHint: 'documentaries',
+      subfolderHint: 'paranormal',
+      sortBy: 'CommunityRating,PremiereDate',
+      sortOrder: 'Descending',
+    ),
+    GwynHomeRowSpec(
+      id: 'gwyn_doc_true_crime',
+      title: 'True Crime',
+      libraryHint: 'documentaries',
+      subfolderHint: 'true crime',
+      sortBy: 'CommunityRating,PremiereDate',
+      sortOrder: 'Descending',
+    ),
+    GwynHomeRowSpec(
+      id: 'gwyn_doc_hidden_history',
+      title: 'Hidden History',
+      libraryHint: 'documentaries',
+      subfolderHint: 'hidden history',
+      sortBy: 'CommunityRating,PremiereDate',
+      sortOrder: 'Descending',
+    ),
+    GwynHomeRowSpec(
+      id: 'gwyn_doc_ancient_civ',
+      title: 'Ancient Civilizations',
+      libraryHint: 'documentaries',
+      subfolderHint: 'ancient civilizations',
+      sortBy: 'CommunityRating,PremiereDate',
+      sortOrder: 'Descending',
+    ),
+    GwynHomeRowSpec(
+      id: 'gwyn_doc_ufos',
+      title: 'UFOs & Aliens',
+      libraryHint: 'documentaries',
+      subfolderHint: 'ufos',
+      sortBy: 'CommunityRating,PremiereDate',
+      sortOrder: 'Descending',
+    ),
+  ];
 }

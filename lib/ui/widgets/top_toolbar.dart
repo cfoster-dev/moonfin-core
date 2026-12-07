@@ -430,26 +430,26 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
       _prefs.get(UserPreferences.showLiveTvButton) &&
       _libraries.any(isLiveTvLibrary);
 
+  static int _gwynNavRank(String name) {
+    final n = name.toLowerCase();
+    if (n.contains('collection')) return 99;
+    if (n.contains('channel')) return 0;
+    if (n.contains('anime')) return 3;
+    if (n == 'movies' || n.startsWith('movie')) return 1;
+    if (n == 'series' || n.startsWith('series') || n == 'shows') return 2;
+    if (n.contains('documentar')) return 4;
+    if (n.contains('britannia')) return 5;
+    if (n.contains('awen')) return 6;
+    return 99;
+  }
+
   List<AggregatedLibrary> get _navLibraries {
-    const order = [
-      'streaming channels',
-      'movies',
-      'series',
-      'anime',
-      'documentaries',
-      'britannia',
-      'awen',
-    ];
     final libs = librariesForNav(_libraries, _showLiveTvButton, hideLiveTv: _kidsMode)
-        .where((l) => l.name.toLowerCase() != 'collections')
+        .where((l) => _gwynNavRank(l.name) < 99)
         .toList();
     libs.sort((a, b) {
-      final ia = order.indexOf(a.name.toLowerCase());
-      final ib = order.indexOf(b.name.toLowerCase());
-      if (ia == -1 && ib == -1) return a.name.compareTo(b.name);
-      if (ia == -1) return 1;
-      if (ib == -1) return -1;
-      return ia.compareTo(ib);
+      final cmp = _gwynNavRank(a.name).compareTo(_gwynNavRank(b.name));
+      return cmp != 0 ? cmp : a.name.compareTo(b.name);
     });
     return libs;
   }
@@ -1166,27 +1166,15 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
                       : isLandscape
                       ? SizedBox(
                           height: toolbarHeight - (vPad * 2),
-                          child: Stack(
-                            alignment: Alignment.center,
+                          child: Row(
                             children: [
-                              Align(
-                                alignment: Alignment.center,
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: centerSidePadding,
-                                  ),
-                                  child: _buildCenter(),
-                                ),
-                              ),
-                              Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: _buildStart(),
-                              ),
-                              if (!isMobile)
-                                Align(
-                                  alignment: AlignmentDirectional.centerEnd,
-                                  child: _buildEnd(),
-                                ),
+                              _buildStart(),
+                              const SizedBox(width: 12),
+                              Expanded(child: Center(child: _buildCenter())),
+                              if (!isMobile) ...[
+                                const SizedBox(width: 12),
+                                _buildEnd(),
+                              ],
                             ],
                           ),
                         )
