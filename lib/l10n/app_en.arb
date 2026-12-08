@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "Moonfin",
+  "appTitle": "Gwyn",
   "@appTitle": {
     "description": "The application title"
   },
@@ -328,7 +328,7 @@
   "@selectServer": {
     "description": "Button to navigate back to server selection"
   },
-  "appVersionFooter": "Moonfin version {version}",
+  "appVersionFooter": "Gwyn version {version}",
   "@appVersionFooter": {
     "description": "App version shown in footer",
     "placeholders": {
@@ -402,7 +402,7 @@
   "@secureStorageUnavailable": {
     "description": "Dialog title when system keyring is inaccessible"
   },
-  "secureStorageUnavailableMessage": "Moonfin could not access your system keyring. Login can continue, but secure token storage may be unavailable until the keyring is unlocked.",
+  "secureStorageUnavailableMessage": "Gwyn could not access your system keyring. Login can continue, but secure token storage may be unavailable until the keyring is unlocked.",
   "@secureStorageUnavailableMessage": {
     "description": "Explanation when secure storage is not available"
   },
@@ -749,7 +749,7 @@
   "@interfaceLayout": {
     "description": "Setting to override which UI layout the app uses"
   },
-  "interfaceLayoutSubtitle": "Override the detected layout when this device is read wrong. Restart Moonfin for changes to take effect.",
+  "interfaceLayoutSubtitle": "Override the detected layout when this device is read wrong. Restart Gwyn for changes to take effect.",
   "@interfaceLayoutSubtitle": {
     "description": "Subtitle for the interface layout setting"
   },
@@ -1026,7 +1026,7 @@
       }
     }
   },
-  "exitApp": "Exit Moonfin?",
+  "exitApp": "Exit Gwyn?",
   "@exitApp": {
     "description": "Title of exit confirmation dialog"
   },
@@ -2705,7 +2705,7 @@
   "@shuffleAllMusic": {
     "description": "Car browse action that shuffles the whole music library"
   },
-  "carSignInPrompt": "Sign in to Moonfin on your phone",
+  "carSignInPrompt": "Sign in to Gwyn on your phone",
   "@carSignInPrompt": {
     "description": "Shown in the car when no account is signed in"
   },
@@ -3188,7 +3188,7 @@
   "@shortcutToggleFullscreen": {
     "description": "F11 and Alt+Enter anywhere, F in the player"
   },
-  "shortcutQuit": "Quit Moonfin",
+  "shortcutQuit": "Quit Gwyn",
   "@shortcutQuit": {
     "description": "What Ctrl+Q does on desktop"
   },
@@ -3414,7 +3414,7 @@
   "@bookReadingUnavailableTitle": {
     "description": "Title of the dialog shown on Apple TV when the user tries to open a book or comic, which tvOS has no reader for"
   },
-  "bookReadingUnavailableMessage": "Open it in Moonfin on a phone, tablet or computer to read it. Audiobooks still play here.",
+  "bookReadingUnavailableMessage": "Open it in Gwyn on a phone, tablet or computer to read it. Audiobooks still play here.",
   "@bookReadingUnavailableMessage": {
     "description": "Body of the dialog shown on Apple TV when the user tries to open a book or comic"
   },
@@ -6061,7 +6061,7 @@
   "@customMpvConfPath": {
     "description": "Setting for custom mpv.conf path"
   },
-  "notSetMpvConf": "Not set. Moonfin will try a default mpv.conf in app/data folders.",
+  "notSetMpvConf": "Not set. Gwyn will try a default mpv.conf in app/data folders.",
   "@notSetMpvConf": {
     "description": "Description when no custom mpv.conf is set"
   },
@@ -6839,7 +6839,7 @@
   "@libraryVisibility": {
     "description": "Section title for library visibility"
   },
-  "libraryVisibilityDescription": "Toggle home page visibility per library. Restart Moonfin for changes to take effect.",
+  "libraryVisibilityDescription": "Toggle home page visibility per library. Restart Gwyn for changes to take effect.",
   "@libraryVisibilityDescription": {
     "description": "Explanation shown on the library visibility settings screen"
   },

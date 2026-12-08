@@ -457,8 +457,20 @@ List<GwynTopicRow> buildBritanniaServiceGroups(
   return rows;
 }
 
-/// C5: Resolves Anime genre tiles with real counts >= minItems, hiding <5/no-data tiles,
-/// AND computes full reconciliation diff (server folders without tile, tiles without folder).
+const Map<String, String> gwynAnimeGenreAliases = <String, String>{
+  'action': 'Action & Adventure',
+  'fantasy': 'Magic & Fantasy',
+  'sci-fi': 'Science Fiction',
+};
+
+/// B6: Maps Anime Movies short genre names (Action, Fantasy, Sci-Fi) to canonical tile names.
+String gwynCanonicalAnimeGenreName(String rawName) {
+  final trimmed = rawName.trim();
+  return gwynAnimeGenreAliases[trimmed.toLowerCase()] ?? trimmed;
+}
+
+/// C5/B6: Resolves all Anime genre tiles (Series + Movies) with alias mapping and
+/// real counts >= minItems, returning all matching folders (47 when Series+Movies loaded).
 ({
   List<({AggregatedItem folder, int count})> visible,
   List<String> hidden,
@@ -475,26 +487,29 @@ List<GwynTopicRow> buildBritanniaServiceGroups(
   final tileLower = gwynAnimeTileGenres.map((g) => g.toLowerCase()).toSet();
 
   for (final genre in gwynAnimeTileGenres) {
-    final match = folders.where((f) => f.name.toLowerCase() == genre.toLowerCase()).toList();
-    if (match.isEmpty) {
+    final matches = folders
+        .where((f) => gwynCanonicalAnimeGenreName(f.name).toLowerCase() == genre.toLowerCase())
+        .toList();
+    if (matches.isEmpty) {
       hidden.add(genre);
       tilesWithoutServerFolder.add(genre);
       continue;
     }
-    final folder = match.first;
-    final loaded = loadedChildren[folder.id];
-    final rawCount = folder.rawData['ChildCount'] ?? folder.rawData['RecursiveItemCount'];
-    final count = loaded != null ? loaded.length : (rawCount is int ? rawCount : 0);
-    if (count >= minItems) {
-      visible.add((folder: folder, count: count));
-    } else {
-      hidden.add('$genre ($count)');
+    for (final folder in matches) {
+      final loaded = loadedChildren[folder.id];
+      final rawCount = folder.rawData['ChildCount'] ?? folder.rawData['RecursiveItemCount'];
+      final count = loaded != null ? loaded.length : (rawCount is int ? rawCount : 0);
+      if (count >= minItems) {
+        visible.add((folder: folder, count: count));
+      } else {
+        hidden.add('${folder.name} ($count)');
+      }
     }
   }
 
   final serverFoldersWithoutTile = folders
       .map((f) => f.name)
-      .where((name) => !tileLower.contains(name.toLowerCase()))
+      .where((name) => !tileLower.contains(gwynCanonicalAnimeGenreName(name).toLowerCase()))
       .toList();
 
   return (
@@ -503,6 +518,69 @@ List<GwynTopicRow> buildBritanniaServiceGroups(
     tilesWithoutServerFolder: tilesWithoutServerFolder,
     serverFoldersWithoutTile: serverFoldersWithoutTile,
   );
+}
+
+/// A6: Disjointly partitions Collection leaf items into lock-ordered type blocks:
+/// Movies -> Series -> Anime (plus Katie's Documentaries, Britannia, Awen).
+/// Each item appears in at most one block; generic 'Animation' alone is not Anime.
+List<GwynTopicRow> gwynPartitionCollectionBlocks(
+  List<AggregatedItem> items, {
+  Set<String> knownAnimeIds = const <String>{},
+  Set<String> knownDocIds = const <String>{},
+  Set<String> knownAwenIds = const <String>{},
+  bool includeKatieBlocks = false,
+}) {
+  final movies = <AggregatedItem>[];
+  final series = <AggregatedItem>[];
+  final anime = <AggregatedItem>[];
+  final docs = <AggregatedItem>[];
+  final brit = <AggregatedItem>[];
+  final awen = <AggregatedItem>[];
+
+  bool hasExactGenre(AggregatedItem item, String gLower) {
+    final gs = (item.rawData['Genres'] as List?)?.map((e) => e.toString().trim().toLowerCase()) ?? const [];
+    return gs.contains(gLower);
+  }
+
+  final seen = <String>{};
+  for (final item in items) {
+    if (!seen.add(item.id)) continue;
+    final t = (item.type ?? '').toLowerCase();
+    if (t == 'folder' || t == 'collectionfolder' || t == 'boxset') continue;
+
+    final isAnime = knownAnimeIds.contains(item.id) || hasExactGenre(item, 'anime');
+    if (isAnime) {
+      anime.add(item);
+      continue;
+    }
+    final isDoc = knownDocIds.contains(item.id) || hasExactGenre(item, 'documentary');
+    if (isDoc) {
+      if (includeKatieBlocks) docs.add(item);
+      continue;
+    }
+    if (gwynIsStrictGbItem(item)) {
+      if (includeKatieBlocks) brit.add(item);
+      continue;
+    }
+    if (knownAwenIds.contains(item.id)) {
+      if (includeKatieBlocks) awen.add(item);
+      continue;
+    }
+    if (t == 'movie') {
+      movies.add(item);
+    } else if (t == 'series') {
+      series.add(item);
+    }
+  }
+
+  return <GwynTopicRow>[
+    if (movies.isNotEmpty) GwynTopicRow(title: 'Movies', items: movies),
+    if (series.isNotEmpty) GwynTopicRow(title: 'Series', items: series),
+    if (anime.isNotEmpty) GwynTopicRow(title: 'Anime', items: anime),
+    if (docs.isNotEmpty) GwynTopicRow(title: 'Documentaries', items: docs),
+    if (brit.isNotEmpty) GwynTopicRow(title: 'Britannia', items: brit),
+    if (awen.isNotEmpty) GwynTopicRow(title: 'Awen', items: awen),
+  ];
 }
 
 

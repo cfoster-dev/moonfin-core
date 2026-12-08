@@ -232,4 +232,61 @@ void main() {
     expect(rows, isEmpty);
   });
 
+
+  test('B6: Anime Movies short genre aliases resolve 47 tiles with 0 unmapped folders', () {
+    AggregatedItem f(String id, String name) => AggregatedItem(
+          id: id,
+          serverId: 's1',
+          rawData: {'Id': id, 'Name': name, 'Type': 'Folder', 'ChildCount': 20},
+        );
+    final folders = [
+      for (final g in gwynAnimeTileGenres) f('s_$g', g),
+      f('m_action', 'Action'),
+      f('m_fantasy', 'Fantasy'),
+      f('m_scifi', 'Sci-Fi'),
+      f('m_comedy', 'Comedy'),
+      f('m_drama', 'Drama'),
+      f('m_romance', 'Romance'),
+      f('m_horror', 'Horror'),
+      f('m_psych', 'Psychological'),
+      f('m_mecha', 'Mecha'),
+      f('m_cyber', 'Cyberpunk'),
+    ];
+    final res = resolveAnimeGenreTiles(folders, const {});
+    expect(res.visible.length, 47);
+    expect(res.serverFoldersWithoutTile, isEmpty);
+  });
+
+  test('A6: Collections type-blocks partition disjointly and ignore generic Animation', () {
+    AggregatedItem item(String id, String type, List<String> genres, {List<String>? locs}) => AggregatedItem(
+          id: id,
+          serverId: 's1',
+          rawData: {
+            'Id': id,
+            'Name': id,
+            'Type': type,
+            'Genres': genres,
+            if (locs != null) 'ProductionLocations': locs,
+          },
+        );
+    final blocks = gwynPartitionCollectionBlocks(
+      [
+        item('anim_movie', 'Movie', ['Animation']),
+        item('anime_series', 'Series', ['Anime']),
+        item('doc_movie', 'Movie', ['Documentary']),
+        item('brit_series', 'Series', ['Drama'], locs: ['United Kingdom']),
+        item('awen_movie', 'Movie', ['Spirituality']),
+      ],
+      knownAwenIds: {'awen_movie'},
+      includeKatieBlocks: true,
+    );
+    final byTitle = {for (final b in blocks) b.title: b.items.map((i) => i.id).toList()};
+    expect(byTitle['Movies'], ['anim_movie']);
+    expect(byTitle['Anime'], ['anime_series']);
+    expect(byTitle['Documentaries'], ['doc_movie']);
+    expect(byTitle['Britannia'], ['brit_series']);
+    expect(byTitle['Awen'], ['awen_movie']);
+    expect(byTitle['Series'], isNull);
+  });
+
 }

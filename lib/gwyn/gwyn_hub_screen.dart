@@ -739,7 +739,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
 
   List<AggregatedItem> _animeFoldersForScope(String? scopeLower) {
     final out = <AggregatedItem>[];
-    final seen = <String>{};
+    final seenIds = <String>{};
     for (final f in _topFolders) {
       final fn = f.name.trim().toLowerCase();
       final matchesScope = scopeLower == null || fn == scopeLower;
@@ -752,14 +752,14 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       for (final k in kids) {
         final kt = (k.type ?? '').toLowerCase();
         if (kt == 'folder' || kt == 'collectionfolder' || kt == 'boxset') {
-          if (seen.add(k.name.trim().toLowerCase())) out.add(k);
+          if (seenIds.add(k.id)) out.add(k);
         }
       }
       if (kids.every((k) {
         final kt = (k.type ?? '').toLowerCase();
         return kt != 'folder' && kt != 'collectionfolder' && kt != 'boxset';
       })) {
-        if (seen.add(fn)) out.add(f);
+        if (seenIds.add(f.id)) out.add(f);
       }
     }
     return out;
@@ -1021,27 +1021,12 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     }
 
     final isCollectionsHub = hubTitle.toLowerCase().contains('collection');
-    final collectionBlockRows = <GwynTopicRow>[];
-    if (isCollectionsHub) {
-      final allLeaf = alphaItems.where((i) {
-        final t = (i.type ?? '').toLowerCase();
-        return t != 'folder' && t != 'collectionfolder' && t != 'boxset';
-      }).toList();
-      bool hasGenre(AggregatedItem i, String kw) {
-        final gs = (i.rawData['Genres'] as List?)?.map((e) => e.toString().toLowerCase()) ?? const [];
-        return gs.any((g) => g.contains(kw));
-      }
-      final animeItems = allLeaf.where((i) => hasGenre(i, 'anime') || hasGenre(i, 'animation')).toList();
-      final docItems = allLeaf.where((i) => hasGenre(i, 'documentary')).toList();
-      final britItems = allLeaf.where(gwynIsStrictGbItem).toList();
-      final movieItems = allLeaf.where((i) => (i.type ?? '').toLowerCase() == 'movie' && !animeItems.contains(i)).toList();
-      final seriesItems = allLeaf.where((i) => (i.type ?? '').toLowerCase() == 'series' && !animeItems.contains(i)).toList();
-      if (movieItems.isNotEmpty) collectionBlockRows.add(GwynTopicRow(title: 'Movies', items: movieItems));
-      if (seriesItems.isNotEmpty) collectionBlockRows.add(GwynTopicRow(title: 'Series', items: seriesItems));
-      if (animeItems.isNotEmpty) collectionBlockRows.add(GwynTopicRow(title: 'Anime', items: animeItems));
-      if (docItems.isNotEmpty) collectionBlockRows.add(GwynTopicRow(title: 'Documentaries', items: docItems));
-      if (britItems.isNotEmpty) collectionBlockRows.add(GwynTopicRow(title: 'Britannia', items: britItems));
-    }
+    final collectionBlockRows = isCollectionsHub
+        ? gwynPartitionCollectionBlocks(
+            alphaItems,
+            includeKatieBlocks: true,
+          )
+        : const <GwynTopicRow>[];
     final extraRows = [...channelRows, ...docRes.rows, ...collectionBlockRows];
     final trending = gwynSortByPopularityOrRating(
       ratingItems.isNotEmpty ? ratingItems : alphaItems,
