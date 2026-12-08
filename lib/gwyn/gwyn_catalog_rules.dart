@@ -390,6 +390,7 @@ bool _isGbToken(String s) {
 bool gwynIsStrictGbItem(
   AggregatedItem item, {
   bool allowDocumentaries = false,
+  bool trustProviderGbOrigin = false,
 }) {
   final lowerName = item.name.toLowerCase();
   if (lowerName.contains('british documentaries')) return false;
@@ -402,7 +403,12 @@ bool gwynIsStrictGbItem(
   }
 
   final locs = item.rawData['ProductionLocations'];
-  if (locs is! List || locs.isEmpty) return false;
+  if (locs is! List || locs.isEmpty) {
+    return trustProviderGbOrigin;
+  }
+  if (trustProviderGbOrigin) {
+    return locs.any((e) => _isGbToken(e.toString()));
+  }
   final primary = locs.first.toString();
   return _isGbToken(primary);
 }
@@ -437,7 +443,7 @@ List<GwynTopicRow> buildBritanniaServiceGroups(
     final seenKeys = <String>{};
 
     void tryAdd(AggregatedItem item) {
-      if (!gwynIsStrictGbItem(item, allowDocumentaries: true)) return;
+      if (!gwynIsStrictGbItem(item, allowDocumentaries: true, trustProviderGbOrigin: true)) return;
       final key = _britanniaCanonicalKey(item);
       if (seenKeys.add(key)) {
         collected.add(item);

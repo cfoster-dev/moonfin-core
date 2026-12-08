@@ -184,7 +184,10 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       const maxPages = 30;
       var startIndex = 0;
       var pages = 0;
+      int? lastTotalCount;
+      var lastStartIndex = 0;
       while (pages < maxPages) {
+        lastStartIndex = startIndex;
         final res = await _client.itemsApi.getItems(
           parentId: parentId,
           recursive: includeItemType != null,
@@ -197,6 +200,8 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
           enableTotalRecordCount: true,
         );
         pages++;
+        final totalCount = (res['TotalRecordCount'] as num?)?.toInt();
+        if (totalCount != null) lastTotalCount = totalCount;
         final raw = (res['Items'] as List?) ?? const [];
         if (raw.isEmpty) break;
         for (final m in raw.whereType<Map<String, dynamic>>()) {
@@ -208,11 +213,10 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
           if (item.id.isNotEmpty && seenIds.add(item.id)) list.add(item);
         }
         startIndex += raw.length;
-        final totalCount = (res['TotalRecordCount'] as num?)?.toInt();
         if (totalCount != null && startIndex >= totalCount) break;
         if (totalCount == null && raw.length < pageSize) break;
       }
-      debugPrint('GWYN_PAGINATE:$parentId:pages=$pages:items=${list.length}');
+      debugPrint('GWYN_EXHAUST:$parentId:pages=$pages:fetched=${list.length}:total=$lastTotalCount:lastStart=$lastStartIndex:limit=$pageSize');
     }
     // R4 guarded swap: only overwrite existing cached child list if non-empty
     // and not shrunk below 50% of its last-good item count.
@@ -721,6 +725,11 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     final serviceGroups = buildBritanniaServiceGroups(britFolders, loaded);
 
     if (tab == 'By Service') {
+      for (final g in serviceGroups) {
+        final sCnt = filterByMediaType(g.items, 'series').length;
+        final mCnt = filterByMediaType(g.items, 'movie').length;
+        debugPrint('V185_SERVICE_SUMMARY:${g.title}:tile=${g.items.length}:series=$sCnt:movies=$mCnt');
+      }
       if (serviceGroups.isEmpty) {
         return const Text(
           'No British service groups with >= 5 titles found.',

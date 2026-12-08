@@ -442,4 +442,14 @@ void main() {
     final pbs = groups.firstWhere((g) => g.title == 'PBS');
     expect(pbs.items.map((e) => e.id).toList(), ['p1']);
   });
+
+  test('v185 Point 3: By Service keeps TMDB origin-GB items with empty or secondary GB ProductionLocations', () {
+    final folders = [
+      _item('f_sel', 'BBC Select', type: 'Folder'),
+    ];
+    final emptyLoc = _item('e1', 'Empty Loc GB', type: 'Series', raw: {'ProviderIds': {'Tmdb': '1'}});
+    final secGb = _item('s1', 'Co-Prod GB', type: 'Movie', raw: {'ProductionLocations': ['United States', 'United Kingdom'], 'ProviderIds': {'Tmdb': '2'}});
+    final groups = buildBritanniaServiceGroups(folders, {'f_sel': [emptyLoc, secGb]}, minItems: 1);
+    expect(groups.first.items.map((e) => e.id).toList(), unorderedEquals(['e1', 's1']));
+  });
 }
