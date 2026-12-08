@@ -369,4 +369,18 @@ void main() {
     expect(gwynCanonicalHubTitle('Streaming Channels'), 'Channels');
     expect(gwynCanonicalHubTitle('Movies'), 'Movies');
   });
+
+  test('B1: gwynBritanniaServices matches exact locked 9-service list', () {
+    expect(gwynBritanniaServices, [
+      'BBC iPlayer',
+      'ITVX',
+      'Channel 4',
+      'BritBox',
+      'Acorn TV',
+      'BBC Select',
+      'PBS Masterpiece',
+      'PBS',
+      'MHz Choice',
+    ]);
+  });
 }

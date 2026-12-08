@@ -341,13 +341,17 @@ class _MoonfinAppState extends State<MoonfinApp> {
                                     child: child ?? const SizedBox.shrink(),
                                   ),
                                   const Align(
-                                    alignment: Alignment.topCenter,
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        OfflineBanner(),
-                                        AppUpdateBanner(),
-                                      ],
+                                    alignment: Alignment.bottomRight,
+                                    child: Padding(
+                                      padding: EdgeInsets.only(right: 20, bottom: 16),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment: CrossAxisAlignment.end,
+                                        children: [
+                                          OfflineBanner(),
+                                          AppUpdateBanner(),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ],

@@ -368,6 +368,7 @@ const List<String> gwynBritanniaServices = [
   'BBC Select',
   'PBS Masterpiece',
   'PBS',
+  'MHz Choice',
 ];
 
 bool _isGbToken(String s) {

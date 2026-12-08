@@ -75,7 +75,7 @@ class _OfflineBannerState extends ConsumerState<OfflineBanner>
     final l10n = AppLocalizations.of(context);
     final isOnline = ref.watch(isOnlineProvider);
     final serverReachable = ref.watch(activeServerReachableProvider);
-    final isTv = PlatformDetection.useLeanbackUi;
+    final isTv = PlatformDetection.isTV;
 
     if (isOnline != _lastIsOnline || serverReachable != _lastServerReachable) {
       _lastIsOnline = isOnline;

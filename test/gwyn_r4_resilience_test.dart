@@ -1,14 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:moonfin/data/models/aggregated_item.dart';
 import 'package:moonfin/data/models/home_row.dart';
 import 'package:moonfin/data/repositories/item_mutation_repository.dart';
 import 'package:moonfin/data/repositories/mdblist_repository.dart';
 import 'package:moonfin/data/repositories/tmdb_repository.dart';
+import 'package:moonfin/data/repositories/user_views_repository.dart';
 import 'package:moonfin/data/services/home_row_cache_store.dart';
 import 'package:moonfin/data/viewmodels/item_detail_view_model.dart';
 import 'package:moonfin/gwyn/gwyn_catalog_rules.dart';
@@ -576,5 +579,28 @@ void main() {
     expect(after!.map((r) => r.id), ['gwyn_trending_movies', 'gwyn_trending_series']);
     expect(after[0].items.length, 3);
     expect(after[1].items.length, 2);
+  });
+
+  test('B2: UserViewsRepository offline fallback preserves Katie hubs', () async {
+    SharedPreferences.setMockInitialValues({
+      'gwyn_user_views_visible_katie': jsonEncode({
+        'Items': [
+          {'Id': 'v1', 'Name': 'Documentaries Series', 'CollectionType': 'tvshows'},
+          {'Id': 'v2', 'Name': 'Britannia Series', 'CollectionType': 'tvshows'},
+          {'Id': 'v3', 'Name': 'Awen Series', 'CollectionType': 'tvshows'},
+        ],
+      }),
+    });
+    final offlineClient = _FakeClient(
+      baseUrl: 'https://10.255.255.1:8443',
+      userId: 'katie',
+    );
+    final repo = UserViewsRepository(offlineClient);
+    final views = await repo.getUserViews();
+    expect(views.map((v) => v.name).toList(), [
+      'Documentaries Series',
+      'Britannia Series',
+      'Awen Series',
+    ]);
   });
 }

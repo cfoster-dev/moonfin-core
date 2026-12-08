@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:get_it/get_it.dart';
 import 'package:server_core/server_core.dart';
@@ -95,18 +97,47 @@ class UserViewsRepository extends ChangeNotifier {
   UserViewsRepository(this._client);
 
   String get _viewsCacheKey => 'gwyn_user_views_cache_${_client.userId ?? 'anon'}';
+  String get _visibleCacheKey => 'gwyn_user_views_visible_${_client.userId ?? 'anon'}';
 
-  Future<void> _persistViewsResponse(Map<String, dynamic> response) async {
+  Future<File?> _cacheFile(String key) async {
+    try {
+      final dir = await getApplicationSupportDirectory();
+      final safe = key.replaceAll(RegExp(r'[^a-zA-Z0-9_.-]'), '_');
+      return File('${dir.path}/$safe.json');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _persistViewsResponse(Map<String, dynamic> response, {String? key}) async {
+    final k = key ?? _viewsCacheKey;
+    final encoded = jsonEncode(response);
+    try {
+      final file = await _cacheFile(k);
+      if (file != null) await file.writeAsString(encoded, flush: true);
+    } catch (_) {}
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_viewsCacheKey, jsonEncode(response));
+      await prefs.setString(k, encoded);
     } catch (_) {}
   }
 
-  Future<Map<String, dynamic>?> _readPersistedViewsResponse() async {
+  Future<Map<String, dynamic>?> _readPersistedViewsResponse({String? key}) async {
+    final k = key ?? _viewsCacheKey;
+    try {
+      final file = await _cacheFile(k);
+      if (file != null && await file.exists()) {
+        final raw = await file.readAsString();
+        if (raw.isNotEmpty) {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map<String, dynamic>) return decoded;
+          if (decoded is Map) return decoded.cast<String, dynamic>();
+        }
+      }
+    } catch (_) {}
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_viewsCacheKey);
+      final raw = prefs.getString(k);
       if (raw == null || raw.isEmpty) return null;
       final decoded = jsonDecode(raw);
       if (decoded is Map<String, dynamic>) return decoded;
@@ -178,17 +209,20 @@ class UserViewsRepository extends ChangeNotifier {
   }
 
   Future<List<AggregatedLibrary>> getUserViews() async {
-    Set<String>? excludes;
     try {
-      excludes = await _excludesFrom(cachedUserConfiguration());
+      final excludes = await _excludesFrom(cachedUserConfiguration());
+      if (excludes == null) return getAllViews();
+      final rawHidden = await _hiddenResponse();
+      final filtered = excludes.isEmpty ? rawHidden : _filterExcludedViews(rawHidden, excludes);
+      await _persistViewsResponse(filtered, key: _visibleCacheKey);
+      return _parseUserViews(filtered);
     } catch (_) {
-      excludes = null;
+      final persistedVisible = await _readPersistedViewsResponse(key: _visibleCacheKey);
+      if (persistedVisible != null) return _parseUserViews(persistedVisible);
+      final persistedHidden = await _readPersistedViewsResponse(key: _viewsCacheKey);
+      if (persistedHidden != null) return _parseUserViews(persistedHidden);
+      rethrow;
     }
-    if (excludes == null) return getAllViews();
-
-    final views = await getAllViewsIncludingHidden();
-    if (excludes.isEmpty) return views;
-    return views.where((v) => !excludes!.contains(v.id)).toList();
   }
 
   /// The configuration as last read, fetching it once when nothing is cached.
