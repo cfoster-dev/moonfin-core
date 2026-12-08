@@ -472,19 +472,21 @@ String gwynCanonicalAnimeGenreName(String rawName) {
 /// C5/B6: Resolves all Anime genre tiles (Series + Movies) with alias mapping and
 /// real counts >= minItems, returning all matching folders (47 when Series+Movies loaded).
 ({
-  List<({AggregatedItem folder, int count})> visible,
+  List<({String canonicalName, AggregatedItem folder, List<AggregatedItem> folders, int count})> visible,
   List<String> hidden,
   List<String> tilesWithoutServerFolder,
   List<String> serverFoldersWithoutTile,
+  int foldersMapped,
 }) resolveAnimeGenreTiles(
   List<AggregatedItem> folders,
   Map<String, List<AggregatedItem>> loadedChildren, {
   int minItems = gwynMinItemsFloor,
 }) {
-  final visible = <({AggregatedItem folder, int count})>[];
+  final visible = <({String canonicalName, AggregatedItem folder, List<AggregatedItem> folders, int count})>[];
   final hidden = <String>[];
   final tilesWithoutServerFolder = <String>[];
   final tileLower = gwynAnimeTileGenres.map((g) => g.toLowerCase()).toSet();
+  var foldersMapped = 0;
 
   for (final genre in gwynAnimeTileGenres) {
     final matches = folders
@@ -495,15 +497,32 @@ String gwynCanonicalAnimeGenreName(String rawName) {
       tilesWithoutServerFolder.add(genre);
       continue;
     }
+    var count = 0;
+    final seenIds = <String>{};
+    var hasLoaded = false;
     for (final folder in matches) {
       final loaded = loadedChildren[folder.id];
-      final rawCount = folder.rawData['ChildCount'] ?? folder.rawData['RecursiveItemCount'];
-      final count = loaded != null ? loaded.length : (rawCount is int ? rawCount : 0);
-      if (count >= minItems) {
-        visible.add((folder: folder, count: count));
+      if (loaded != null) {
+        hasLoaded = true;
+        for (final item in loaded) {
+          if (seenIds.add(item.id)) count++;
+        }
       } else {
-        hidden.add('${folder.name} ($count)');
+        final rawCount = folder.rawData['ChildCount'] ?? folder.rawData['RecursiveItemCount'];
+        count += rawCount is int ? rawCount : 0;
       }
+    }
+    if (!hasLoaded && count == 0) {
+      for (final folder in matches) {
+        final rawCount = folder.rawData['ChildCount'] ?? folder.rawData['RecursiveItemCount'];
+        count += rawCount is int ? rawCount : 0;
+      }
+    }
+    foldersMapped += matches.length;
+    if (count >= minItems) {
+      visible.add((canonicalName: genre, folder: matches.first, folders: matches, count: count));
+    } else {
+      hidden.add('$genre ($count)');
     }
   }
 
@@ -517,6 +536,7 @@ String gwynCanonicalAnimeGenreName(String rawName) {
     hidden: hidden,
     tilesWithoutServerFolder: tilesWithoutServerFolder,
     serverFoldersWithoutTile: serverFoldersWithoutTile,
+    foldersMapped: foldersMapped,
   );
 }
 
@@ -554,16 +574,16 @@ List<GwynTopicRow> gwynPartitionCollectionBlocks(
       continue;
     }
     final isDoc = knownDocIds.contains(item.id) || hasExactGenre(item, 'documentary');
-    if (isDoc) {
-      if (includeKatieBlocks) docs.add(item);
+    if (includeKatieBlocks && isDoc) {
+      docs.add(item);
       continue;
     }
-    if (gwynIsStrictGbItem(item)) {
-      if (includeKatieBlocks) brit.add(item);
+    if (includeKatieBlocks && gwynIsStrictGbItem(item)) {
+      brit.add(item);
       continue;
     }
-    if (knownAwenIds.contains(item.id)) {
-      if (includeKatieBlocks) awen.add(item);
+    if (includeKatieBlocks && knownAwenIds.contains(item.id)) {
+      awen.add(item);
       continue;
     }
     if (t == 'movie') {

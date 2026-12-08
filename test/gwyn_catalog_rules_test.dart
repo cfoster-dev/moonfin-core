@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_preference/jellyfin_preference.dart';
@@ -9,6 +10,7 @@ import 'package:moonfin/data/models/aggregated_item.dart';
 import 'package:moonfin/data/models/aggregated_library.dart';
 import 'package:moonfin/data/services/synced_fields.dart';
 import 'package:moonfin/ui/mixins/focus_state_mixin.dart';
+import 'package:moonfin/gwyn/gwyn_build_info.dart';
 import 'package:moonfin/gwyn/gwyn_catalog_rules.dart';
 
 AggregatedItem _item(
@@ -233,7 +235,7 @@ void main() {
   });
 
 
-  test('B6: Anime Movies short genre aliases resolve 47 tiles with 0 unmapped folders', () {
+  test('B6: Anime Movies short genre aliases resolve 37 canonical tiles across 47 folders with 0 unmapped', () {
     AggregatedItem f(String id, String name) => AggregatedItem(
           id: id,
           serverId: 's1',
@@ -253,7 +255,8 @@ void main() {
       f('m_cyber', 'Cyberpunk'),
     ];
     final res = resolveAnimeGenreTiles(folders, const {});
-    expect(res.visible.length, 47);
+    expect(res.visible.length, 37);
+    expect(res.foldersMapped, 47);
     expect(res.serverFoldersWithoutTile, isEmpty);
   });
 
@@ -289,4 +292,51 @@ void main() {
     expect(byTitle['Series'], isNull);
   });
 
+
+  test('A6 Chris: non-Katie Collections partition keeps only Movies/Series/Anime with zero lost items', () {
+    AggregatedItem item(String id, String type, List<String> genres, {List<String>? locs}) => AggregatedItem(
+          id: id,
+          serverId: 's1',
+          rawData: {
+            'Id': id,
+            'Name': id,
+            'Type': type,
+            'Genres': genres,
+            if (locs != null) 'ProductionLocations': locs,
+          },
+        );
+    final input = [
+      item('anim_movie', 'Movie', ['Animation']),
+      item('anime_series', 'Series', ['Anime']),
+      item('doc_movie', 'Movie', ['Documentary']),
+      item('brit_series', 'Series', ['Drama'], locs: ['United Kingdom']),
+      item('awen_movie', 'Movie', ['Spirituality']),
+    ];
+    final blocks = gwynPartitionCollectionBlocks(
+      input,
+      knownAwenIds: {'awen_movie'},
+      includeKatieBlocks: false,
+    );
+    final byTitle = {for (final b in blocks) b.title: b.items.map((i) => i.id).toList()};
+    expect(byTitle.keys.toSet(), {'Movies', 'Series', 'Anime'});
+    expect(blocks.expand((b) => b.items).length, input.length);
+  });
+
+  test('About version matches pubspec.yaml version', () {
+    final pub = File('pubspec.yaml').readAsStringSync();
+    final match = RegExp(r'^version:\s*([^\s]+)', multiLine: true).firstMatch(pub);
+    expect(gwynResolveDisplayVersion(), match!.group(1));
+  });
+
+  test('A8 first-connect: fresh profile scope seeds folderView off, groupBy on, and home sections', () async {
+    SharedPreferences.setMockInitialValues({});
+    final sp = await SharedPreferences.getInstance();
+    final store = PreferenceStore();
+    await store.init();
+    final prefs = UserPreferences(store);
+    prefs.migrateGwynDefaultsForScope('fresh_s1_u1');
+    expect(sp.getBool('pref_library_folder_view_movies'), isNot(true));
+    expect(prefs.get(UserPreferences.groupItemsIntoCollections.withKey('${UserPreferences.groupItemsIntoCollections.key}_fresh_s1_u1')), isTrue);
+    expect(prefs.get(UserPreferences.homeSectionsJson.withKey('${UserPreferences.homeSectionsJson.key}_fresh_s1_u1')), isNotEmpty);
+  });
 }

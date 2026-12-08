@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../data/models/aggregated_item.dart';
 import '../data/repositories/multi_server_repository.dart';
+import '../data/repositories/user_views_repository.dart';
 import 'package:server_core/server_core.dart';
 import '../data/services/media_server_client_factory.dart';
 import '../ui/navigation/destinations.dart';
@@ -63,6 +64,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
   String? _selectedSubTitle;
   String? _selectedSubId;
   GwynTopicRow? _selectedServiceGroup;
+  bool _isKatieProfile = false;
   final ScrollController _scrollController = ScrollController();
 
   @override
@@ -88,6 +90,16 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                 GetIt.instance<MediaServerClient>())
             : GetIt.instance<MediaServerClient>());
     _cacheStore = widget.cacheStore ?? GwynResilienceCacheStore();
+    if (GetIt.instance.isRegistered<UserViewsRepository>()) {
+      GetIt.instance<UserViewsRepository>().getUserViews().then((views) {
+        if (!mounted) return;
+        final isKatie = views.any((v) {
+          final n = v.name.toLowerCase();
+          return n.contains('awen') || n.contains('britannia') || n.contains('documentar');
+        });
+        if (isKatie != _isKatieProfile) setState(() => _isKatieProfile = isKatie);
+      }).catchError((_) {});
+    }
     _hubTitle = widget.libraryName ?? '';
     _loadHub();
   }
@@ -322,13 +334,22 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     }
   }
 
-  Future<void> _selectSubfolder(AggregatedItem folder) async {
+  Future<void> _selectSubfolder(
+    AggregatedItem folder, {
+    String? titleOverride,
+    List<String>? mergedFolderIds,
+  }) async {
+    final effectiveTitle = titleOverride ?? folder.name;
+    final key = effectiveTitle.trim().toLowerCase();
+    if (mergedFolderIds != null && mergedFolderIds.isNotEmpty) {
+      _collapsedChannelFolderIds[key] = mergedFolderIds;
+    }
     setState(() {
       _selectedServiceGroup = null;
-      _selectedSubTitle = folder.name;
+      _selectedSubTitle = effectiveTitle;
       _selectedSubId = folder.id;
     });
-    final folderIds = _collapsedChannelFolderIds[folder.name.trim().toLowerCase()] ?? [folder.id];
+    final folderIds = mergedFolderIds ?? _collapsedChannelFolderIds[key] ?? [folder.id];
     try {
       final fetches = <Future<List<AggregatedItem>>>[
         for (final fid in folderIds) ...[
@@ -776,10 +797,10 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     }
     final resolved = resolveAnimeGenreTiles(sourceFolders, loaded);
     debugPrint(
-      'ANIME_RECONCILE: visible(${resolved.visible.length})=[${resolved.visible.map((e) => "${e.folder.name}:${e.count}").join(", ")}] '
+      'ANIME_RECONCILE: tiles(${resolved.visible.length}) folders_mapped(${resolved.foldersMapped}) '
+      'unmapped(${resolved.serverFoldersWithoutTile.length})=[${resolved.serverFoldersWithoutTile.join(", ")}] '
       'hidden(${resolved.hidden.length})=[${resolved.hidden.join(", ")}] '
-      'tiles_missing_folder(${resolved.tilesWithoutServerFolder.length})=[${resolved.tilesWithoutServerFolder.join(", ")}] '
-      'folders_without_tile(${resolved.serverFoldersWithoutTile.length})=[${resolved.serverFoldersWithoutTile.join(", ")}]',
+      'tiles_missing_folder(${resolved.tilesWithoutServerFolder.length})=[${resolved.tilesWithoutServerFolder.join(", ")}]',
     );
     if (resolved.visible.isEmpty) return const SizedBox.shrink();
     return Column(
@@ -801,7 +822,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                   final artUrl = _posterUrl(entry.folder) ??
                       (kids.isNotEmpty ? _posterUrl(kids.first) : null);
                   return InkWell(
-                    onTap: () => _selectSubfolder(entry.folder),
+                    onTap: () => _selectSubfolder(entry.folder, titleOverride: entry.canonicalName, mergedFolderIds: entry.folders.map((f) => f.id).toList()),
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
                       width: 196,
@@ -848,7 +869,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                                   ),
                                 ),
                                 Text(
-                                  entry.folder.name,
+                                  entry.canonicalName,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -1021,13 +1042,24 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     }
 
     final isCollectionsHub = hubTitle.toLowerCase().contains('collection');
+    final isAnimeHub = hubTitle.toLowerCase().contains('anime');
+    final animeSeries = isAnimeHub
+        ? gwynSortByPopularityOrRating(filterByMediaType(alphaItems, 'series'))
+        : const <AggregatedItem>[];
+    final animeMovies = isAnimeHub
+        ? gwynSortByPopularityOrRating(filterByMediaType(alphaItems, 'movie'))
+        : const <AggregatedItem>[];
+    final animeTypeRows = <GwynTopicRow>[
+      if (animeSeries.isNotEmpty) GwynTopicRow(title: 'ANIME·SERIES', items: animeSeries),
+      if (animeMovies.isNotEmpty) GwynTopicRow(title: 'ANIME·MOVIE', items: animeMovies),
+    ];
     final collectionBlockRows = isCollectionsHub
         ? gwynPartitionCollectionBlocks(
             alphaItems,
-            includeKatieBlocks: true,
+            includeKatieBlocks: _isKatieProfile,
           )
         : const <GwynTopicRow>[];
-    final extraRows = [...channelRows, ...docRes.rows, ...collectionBlockRows];
+    final extraRows = [...channelRows, ...animeTypeRows, ...docRes.rows, ...collectionBlockRows];
     final trending = gwynSortByPopularityOrRating(
       ratingItems.isNotEmpty ? ratingItems : alphaItems,
     ).take(20).toList();
@@ -1078,11 +1110,11 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
           ],
         ),
         const SizedBox(height: 16),
-        for (final row in extraRows) _buildPosterRow(row.title, row.items),
-        _buildPosterRow('Trending', trending),
-        _buildPosterRow('Popular', popular),
-        _buildPosterRow('New', newest),
-        _buildPosterRow('A–Z', azAll),
+        for (final row in extraRows) _buildPosterRow(row.title, row.items, inAnime: isAnimeHub),
+        _buildPosterRow('Trending', trending, inAnime: isAnimeHub),
+        _buildPosterRow('Popular', popular, inAnime: isAnimeHub),
+        _buildPosterRow('New', newest, inAnime: isAnimeHub),
+        _buildPosterRow('A–Z', azAll, inAnime: isAnimeHub),
       ],
     );
   }

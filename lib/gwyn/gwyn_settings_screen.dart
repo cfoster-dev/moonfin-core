@@ -7,6 +7,7 @@ import '../data/repositories/user_views_repository.dart';
 import '../preference/preference_constants.dart';
 import '../preference/user_preferences.dart';
 import '../ui/navigation/destinations.dart';
+import 'gwyn_build_info.dart';
 import 'gwyn_catalog_rules.dart';
 
 /// A1: Locked Gwyn Settings panel (Profile Switcher + Playback / Home Rows /
@@ -25,7 +26,7 @@ class _GwynSettingsScreenState extends State<GwynSettingsScreen> {
 
   final _prefs = GetIt.instance<UserPreferences>();
   int _sectionIndex = 0;
-  String _versionText = '3.1.1+30000174';
+  String _versionText = gwynResolveDisplayVersion();
   bool _isKatie = false;
 
   static const _sections = <String>[
@@ -42,7 +43,7 @@ class _GwynSettingsScreenState extends State<GwynSettingsScreen> {
     PackageInfo.fromPlatform().then((info) {
       if (!mounted) return;
       setState(() {
-        _versionText = '${info.version}+${info.buildNumber}';
+        _versionText = gwynResolveDisplayVersion(version: info.version, buildNumber: info.buildNumber);
       });
     }).catchError((_) {});
     if (GetIt.instance.isRegistered<UserViewsRepository>()) {
