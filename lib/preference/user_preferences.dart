@@ -1251,6 +1251,7 @@ class UserPreferences extends ChangeNotifier {
     _store.set(scoped(displayCollectionsRows), false);
     _store.set(scoped(visualTheme), VisualThemeId.moonfin);
     _store.set(scoped(mediaBarMode), mediaBarModeOff);
+    _store.set(scoped(detailScreenStyle), DetailScreenStyle.modern);
     _store.set(scoped(mergeContinueWatchingNextUp), false);
     _store.set(scoped(showLibrariesIndividually), true);
     _store.set(scoped(groupItemsIntoCollections), true);
@@ -2447,7 +2448,7 @@ class UserPreferences extends ChangeNotifier {
   /// other devices.
   DetailScreenStyle get effectiveDetailScreenStyle => get(kidsModeEnabled)
       ? DetailScreenStyle.minimalist
-      : get(detailScreenStyle);
+      : DetailScreenStyle.modern;
 
   bool get effectiveDetailExpandedTabs =>
       get(kidsModeEnabled) ? false : get(detailExpandedTabs);

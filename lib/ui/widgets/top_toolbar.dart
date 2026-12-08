@@ -426,10 +426,7 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
 
   // Kids Mode sends /live-tv back to home, so the guide button would only be a
   // dead end.
-  bool get _showLiveTvButton =>
-      !_kidsMode &&
-      _prefs.get(UserPreferences.showLiveTvButton) &&
-      _libraries.any(isLiveTvLibrary);
+  bool get _showLiveTvButton => false;
 
   List<GwynCollapsedHub> get _collapsedHubs {
     final visible = librariesForNav(_libraries, _showLiveTvButton, hideLiveTv: _kidsMode);
@@ -1476,7 +1473,7 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
         _prefs.get(UserPreferences.syncPlayEnabled) &&
         _prefs.get(UserPreferences.showSyncPlayButton);
     final seerrPrefs = GetIt.instance<SeerrPreferences>();
-    final showSeerr =
+    const showSeerr = false; final _unusedShowSeerr =
         !kidsMode &&
         _prefs.get(UserPreferences.showSeerrButton) &&
         GetIt.instance<PluginSyncService>().seerrAvailable;

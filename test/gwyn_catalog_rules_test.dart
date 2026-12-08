@@ -223,4 +223,13 @@ void main() {
     );
   });
 
+
+  test('B4: empty per-type cache produces no combined Top 10 rows', () {
+    final rows = buildChannelTop10RowsFromQueries(
+      movieItems: const [],
+      seriesItems: const [],
+    );
+    expect(rows, isEmpty);
+  });
+
 }

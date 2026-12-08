@@ -2229,6 +2229,10 @@ class PluginSyncService extends ChangeNotifier {
 
   /// Applies one table-driven field from an incoming profile.
   void _applySyncedField(Map<String, dynamic> data, SyncedField field) {
+    if (field.pref == UserPreferences.detailScreenStyle) {
+      _storeSynced(UserPreferences.detailScreenStyle, prefs.DetailScreenStyle.modern);
+      return;
+    }
     if (field.pref == UserPreferences.mergeContinueWatchingNextUp) {
       _storeSynced(UserPreferences.mergeContinueWatchingNextUp, false);
       return;

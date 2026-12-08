@@ -440,7 +440,8 @@ final appRouter = GoRouter(
       path: Destinations.collectionBrowse,
       builder: (context, state) {
         final collectionId = state.pathParameters['collectionId']!;
-        return CollectionScreen(collectionId: collectionId);
+        final serverId = state.uri.queryParameters['serverId'];
+        return GwynHubScreen(libraryId: collectionId, serverId: serverId);
       },
     ),
     GoRoute(

@@ -372,10 +372,8 @@ class _SearchScreenState extends State<SearchScreen>
   // All tab, then the group tabs.
   // Gated here rather than at the render, because _leadingTabCount and every
   // tab index predicate are derived from this.
-  bool get _hasSeerr =>
-      _vm.seerrResults.isNotEmpty &&
-      !GetIt.instance<UserPreferences>().get(UserPreferences.kidsModeEnabled);
-  bool get _hasGames => _vm.gameResults.isNotEmpty;
+  bool get _hasSeerr => false;
+  bool get _hasGames => false;
 
   List<SeerrDiscoverItem> get _smartSeerr =>
       GetIt.instance<UserPreferences>().get(UserPreferences.kidsModeEnabled)

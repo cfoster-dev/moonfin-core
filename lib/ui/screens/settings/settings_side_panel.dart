@@ -101,6 +101,7 @@ import '../../widgets/support_dialog.dart';
 import '../../widgets/focus/request_initial_focus.dart';
 import '../home/home_row_look.dart';
 import '../home/home_view_model.dart';
+import '../../../gwyn/gwyn_settings_screen.dart';
 import 'appearance_theme_screen.dart';
 import 'diagnostics_settings_screen.dart';
 import 'download_settings_screen.dart';
@@ -650,6 +651,8 @@ class _SettingsSidePanelState extends ConsumerState<SettingsSidePanel>
 
   @override
   Widget build(BuildContext context) {
+    return const GwynSettingsScreen();
+
     final l10n = AppLocalizations.of(context);
     final kidsMode = ref.watch(kidsModeProvider);
     // Not for a server Moonfin can't administer (Silo has its own web app).

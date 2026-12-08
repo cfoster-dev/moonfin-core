@@ -744,7 +744,11 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       final fn = f.name.trim().toLowerCase();
       final matchesScope = scopeLower == null || fn == scopeLower;
       if (!matchesScope && scopeLower != null) continue;
-      final kids = _childrenCache['${f.id}:SortName:Ascending:200'] ?? const [];
+      final collapsedIds = _collapsedChannelFolderIds[fn] ?? [f.id];
+      final kids = <AggregatedItem>[
+        for (final fid in collapsedIds)
+          ...(_childrenCache['$fid:SortName:Ascending:200'] ?? const []),
+      ];
       for (final k in kids) {
         final kt = (k.type ?? '').toLowerCase();
         if (kt == 'folder' || kt == 'collectionfolder' || kt == 'boxset') {
@@ -835,7 +839,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  '${entry.count} TITLES',
+                                  entry.count >= 50 ? '50+ TITLES' : '${entry.count} TITLES',
                                   style: const TextStyle(
                                     color: _green,
                                     fontSize: 10,
@@ -991,8 +995,8 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     }
     final channelRows = isChannel
         ? buildChannelTop10RowsFromQueries(
-            movieItems: channelMovieItems.isNotEmpty ? channelMovieItems : ratingItems,
-            seriesItems: channelSeriesItems.isNotEmpty ? channelSeriesItems : ratingItems,
+            movieItems: channelMovieItems,
+            seriesItems: channelSeriesItems,
           )
         : const <GwynTopicRow>[];
 
@@ -1016,7 +1020,29 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       debugPrint('DOC_EXTRA_SUBTOPIC:$topicName:${docRes.extraServerFolders.join(", ")}');
     }
 
-    final extraRows = [...channelRows, ...docRes.rows];
+    final isCollectionsHub = hubTitle.toLowerCase().contains('collection');
+    final collectionBlockRows = <GwynTopicRow>[];
+    if (isCollectionsHub) {
+      final allLeaf = alphaItems.where((i) {
+        final t = (i.type ?? '').toLowerCase();
+        return t != 'folder' && t != 'collectionfolder' && t != 'boxset';
+      }).toList();
+      bool hasGenre(AggregatedItem i, String kw) {
+        final gs = (i.rawData['Genres'] as List?)?.map((e) => e.toString().toLowerCase()) ?? const [];
+        return gs.any((g) => g.contains(kw));
+      }
+      final animeItems = allLeaf.where((i) => hasGenre(i, 'anime') || hasGenre(i, 'animation')).toList();
+      final docItems = allLeaf.where((i) => hasGenre(i, 'documentary')).toList();
+      final britItems = allLeaf.where(gwynIsStrictGbItem).toList();
+      final movieItems = allLeaf.where((i) => (i.type ?? '').toLowerCase() == 'movie' && !animeItems.contains(i)).toList();
+      final seriesItems = allLeaf.where((i) => (i.type ?? '').toLowerCase() == 'series' && !animeItems.contains(i)).toList();
+      if (movieItems.isNotEmpty) collectionBlockRows.add(GwynTopicRow(title: 'Movies', items: movieItems));
+      if (seriesItems.isNotEmpty) collectionBlockRows.add(GwynTopicRow(title: 'Series', items: seriesItems));
+      if (animeItems.isNotEmpty) collectionBlockRows.add(GwynTopicRow(title: 'Anime', items: animeItems));
+      if (docItems.isNotEmpty) collectionBlockRows.add(GwynTopicRow(title: 'Documentaries', items: docItems));
+      if (britItems.isNotEmpty) collectionBlockRows.add(GwynTopicRow(title: 'Britannia', items: britItems));
+    }
+    final extraRows = [...channelRows, ...docRes.rows, ...collectionBlockRows];
     final trending = gwynSortByPopularityOrRating(
       ratingItems.isNotEmpty ? ratingItems : alphaItems,
     ).take(20).toList();
@@ -1050,6 +1076,19 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
             Text(
               topicName,
               style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
+            ),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: _panel,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.white24),
+              ),
+              child: const Text(
+                'Sort: Default',
+                style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         ),
