@@ -96,14 +96,41 @@ class TopShelfService {
       }
 
       final imageApi = GetIt.instance<MediaServerClient>().imageApi;
+      final cwRows = rows.where(
+        (r) =>
+            r.id.toLowerCase().contains('continue') ||
+            r.title.toLowerCase().contains('continue watching'),
+      );
       final items = <Map<String, dynamic>>[];
-      for (final row in rows.where(isLatestRow)) {
+      for (final row in cwRows) {
         for (final item in row.items) {
           final payload = _itemPayload(item, imageApi);
           if (payload != null) items.add(payload);
           if (items.length >= _maxItems) break;
         }
         if (items.length >= _maxItems) break;
+      }
+
+      var sectionId = 'continue_watching';
+      var sectionTitle = 'Continue Watching';
+
+      if (items.isEmpty) {
+        final trendingRows = rows.where(
+          (r) => r.title.toLowerCase().contains('trending movies'),
+        );
+        final fallbackRows = trendingRows.isNotEmpty
+            ? trendingRows
+            : rows.where(isLatestRow);
+        sectionId = 'trending_movies';
+        sectionTitle = 'Trending Movies';
+        for (final row in fallbackRows) {
+          for (final item in row.items) {
+            final payload = _itemPayload(item, imageApi);
+            if (payload != null) items.add(payload);
+            if (items.length >= _maxItems) break;
+          }
+          if (items.length >= _maxItems) break;
+        }
       }
 
       if (items.isEmpty) {
@@ -114,10 +141,10 @@ class TopShelfService {
       await _channel.invokeMethod('writeCache', {
         'sections': [
           {
-            'id': 'latest',
-            'title': 'Latest',
+            'id': sectionId,
+            'title': sectionTitle,
             'items': items,
-            'landscape': true,
+            'landscape': false,
           },
         ],
       });
@@ -141,7 +168,19 @@ class TopShelfService {
     final parentBackdropTags = item.parentBackdropImageTags;
     final primaryTag = item.primaryImageTag;
 
-    if (thumbTag != null && thumbTag.isNotEmpty) {
+    if (primaryTag != null && primaryTag.isNotEmpty) {
+      image1x = imageApi.getPrimaryImageUrl(
+        id,
+        maxHeight: _image1xMaxHeight,
+        tag: primaryTag,
+      );
+
+      image2x = imageApi.getPrimaryImageUrl(
+        id,
+        maxHeight: _image2xMaxHeight,
+        tag: primaryTag,
+      );
+    } else if (thumbTag != null && thumbTag.isNotEmpty) {
       image1x = imageApi.getThumbImageUrl(
         id,
         maxWidth: _image1xMaxWidth,
@@ -181,19 +220,10 @@ class TopShelfService {
         maxWidth: _image2xMaxWidth,
         tag: parentBackdropTags.first,
       );
-    } else if (primaryTag != null && primaryTag.isNotEmpty) {
-      image1x = imageApi.getPrimaryImageUrl(
-        id,
-        maxHeight: _image1xMaxHeight,
-        tag: primaryTag,
-      );
-
-      image2x = imageApi.getPrimaryImageUrl(
-        id,
-        maxHeight: _image2xMaxHeight,
-        tag: primaryTag,
-      );
     }
+
+    final pct = item.playedPercentage;
+    final progress = pct != null ? (pct / 100.0).clamp(0.0, 1.0) : null;
 
     return {
       'id': id,
@@ -201,8 +231,9 @@ class TopShelfService {
       'imageURL': ?image1x,
       'contentImageURL': ?image1x,
       'imageURL2x': ?image2x,
-      'displayURL': 'moonfin://item?$query',
-      'playURL': 'moonfin://play?$query',
+      'displayURL': 'gwyn://item?$query',
+      'playURL': 'gwyn://play?$query',
+      if (progress != null) 'playbackProgress': progress,
     };
   }
 

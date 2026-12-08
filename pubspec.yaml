@@ -1,7 +1,7 @@
 name: moonfin
 description: "Moonfin - Jellyfin & Emby media client for mobile, tablet, and desktop"
 publish_to: 'none'
-version: 3.1.1+30000185
+version: 3.1.1+30000186
 
 moonfin:
   beta: false
@@ -305,6 +305,7 @@ flutter:
     # Bundled so AppBeta can read the beta flag back at runtime, which keeps
     # pubspec the one place the beta number is written.
     - pubspec.yaml
+    - assets/gwyn-app-icon-locked-2026-12-06.webp
     - assets/images/
     - assets/icons/
     - assets/icons/ratings/

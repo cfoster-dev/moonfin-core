@@ -50,6 +50,7 @@
       <string>com.annwn.gwyn</string>
       <key>CFBundleURLSchemes</key>
       <array>
+        <string>gwyn</string>
         <string>moonfin</string>
       </array>
     </dict>

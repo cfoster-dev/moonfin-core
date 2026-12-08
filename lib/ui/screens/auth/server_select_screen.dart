@@ -35,7 +35,7 @@ import '../../../gwyn/gwyn_catalog_rules.dart';
 import '../../../preference/user_preferences.dart';
 import 'add_server_dialog.dart';
 
-final _kAccent = AppColorScheme.accent;
+const _kAccent = kGwynGreen;
 
 class ServerSelectScreen extends StatefulWidget {
   const ServerSelectScreen({super.key});
@@ -269,7 +269,7 @@ class _ServerSelectScreenState extends State<ServerSelectScreen> {
       final resolvedUserName = (currentUser.name ?? '').trim();
       final user = PrivateUser(
         id: resolvedUserId,
-        name: resolvedUserName.isNotEmpty ? resolvedUserName : 'Moonfin User',
+        name: resolvedUserName.isNotEmpty ? resolvedUserName : 'Gwyn User',
         serverId: server.id,
         accessToken: credentials.accessToken,
         lastUsed: DateTime.now(),
@@ -556,7 +556,7 @@ class _ServerSelectScreenState extends State<ServerSelectScreen> {
     return LoginScaffold(
       header: Padding(
         padding: const EdgeInsets.only(bottom: 24),
-        child: Image.asset('assets/images/logo_and_text.png', height: 80),
+        child: gwynBrandHeader(iconSize: 68, fontSize: 28),
       ),
       footer: Padding(
         padding: const EdgeInsets.only(top: 16),

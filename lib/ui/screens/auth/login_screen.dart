@@ -42,7 +42,7 @@ import '../../widgets/pin_entry_dialog.dart';
 import '../../widgets/sign_in_qr_code.dart';
 import 'silo_password_change_dialog.dart';
 
-final _kAccent = AppColorScheme.accent;
+const _kAccent = kGwynGreen;
 
 /// Asks for the PIN after a sign in when the user set one. A sign in that
 /// proved who this is clears a forgotten PIN instead of asking for it again,
@@ -1066,7 +1066,7 @@ class _LoginScreenState extends State<LoginScreen> {
         maxWidth: _quickConnectQrBeside ? 900 : 600,
         header: Padding(
           padding: const EdgeInsets.only(bottom: 24),
-          child: Image.asset('assets/images/logo_and_text.png', height: 64),
+          child: gwynBrandHeader(iconSize: 60, fontSize: 26),
         ),
         footer: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
@@ -1362,13 +1362,15 @@ class _LoginScreenState extends State<LoginScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          !_isSilo
-              ? l10n.quickConnectInstruction
-              : uri != null
-              ? l10n.siloCodeSignInInstruction(quickConnectDisplayUri(uri))
-              : l10n.siloCodeSignInInstructionNoLink,
+          PlatformDetection.isTV && !_isSilo
+              ? "1. Open Moonfin on your phone.\n2. Approve this code.\n3. You're in — you won't be asked again."
+              : (!_isSilo
+                  ? l10n.quickConnectInstruction
+                  : uri != null
+                      ? l10n.siloCodeSignInInstruction(quickConnectDisplayUri(uri))
+                      : l10n.siloCodeSignInInstructionNoLink),
           style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: _loginForeground(0.7)),
+              ?.copyWith(color: _loginForeground(0.82), height: 1.45),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 20),

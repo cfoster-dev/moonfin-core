@@ -3,6 +3,8 @@ import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'package:get_it/get_it.dart';
+import '../auth/repositories/session_repository.dart';
 import '../data/repositories/user_views_repository.dart';
 import '../preference/preference_constants.dart';
 import '../preference/user_preferences.dart';
@@ -75,7 +77,14 @@ class _GwynSettingsScreenState extends State<GwynSettingsScreen> {
       Navigator.of(context).pop();
     }
     if (mounted) {
-      context.go(Destinations.serverSelect);
+      final sid = GetIt.instance.isRegistered<SessionRepository>()
+          ? GetIt.instance<SessionRepository>().activeServerId
+          : null;
+      if (sid != null && sid.isNotEmpty) {
+        context.go('${Destinations.server}?serverId=$sid');
+      } else {
+        context.go(Destinations.serverSelect);
+      }
     }
   }
 

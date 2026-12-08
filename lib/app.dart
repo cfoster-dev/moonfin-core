@@ -1297,6 +1297,7 @@ class _ConnectivityListenerState extends ConsumerState<_ConnectivityListener>
         state == AppLifecycleState.hidden) {
       coordinator.appDidEnterBackground();
       _backgroundAwareSession?.onAppBackgrounded();
+      TopShelfService().refresh();
     } else if (state == AppLifecycleState.resumed) {
       coordinator.appDidBecomeActive();
       RetroArtworkDataSourceFactory.notifyAppResumed();

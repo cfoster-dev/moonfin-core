@@ -5,8 +5,38 @@ import 'overlay_sheet.dart';
 
 const _kCardRadius = 20.0;
 const _kCardMaxWidth = 700.0;
-const _kMoonfinCardColor = Color(0xCC111528);
-const _kMoonfinCardBorderColor = Color(0x33FFFFFF);
+const kGwynBg = Color(0xFF0B1112);
+const kGwynPanel = Color(0xE610191B);
+const kGwynGreen = Color(0xFF34F5A5);
+const kGwynGreenBorder = Color(0x4434F5A5);
+
+/// Wolfhound mark + GWYN title used across all pre-Home auth screens.
+Widget gwynBrandHeader({double iconSize = 56, double fontSize = 24}) {
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(iconSize * 0.24),
+        child: Image.asset(
+          'assets/gwyn-app-icon-locked-2026-12-06.webp',
+          width: iconSize,
+          height: iconSize,
+          fit: BoxFit.cover,
+        ),
+      ),
+      const SizedBox(width: 14),
+      Text(
+        'GWYN',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: fontSize,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 3.0,
+        ),
+      ),
+    ],
+  );
+}
 
 class LoginScaffold extends StatelessWidget {
   final double maxWidth;
@@ -24,13 +54,6 @@ class LoginScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isMoonfin = ThemeRegistry.active.id == ThemeRegistry.moonfinId;
-    final cardColor = isMoonfin
-        ? _kMoonfinCardColor
-        : AppColorScheme.surface.withAlpha(0xCC);
-    final cardBorder = isMoonfin
-        ? Border.all(color: _kMoonfinCardBorderColor)
-        : Border.fromBorderSide(ThemeRegistry.active.borders.cardBorder);
     return LoginBackdrop(
       child: Align(
         alignment: const Alignment(0, -0.6),
@@ -44,9 +67,9 @@ class LoginScaffold extends StatelessWidget {
                 ?header,
                 Container(
                   decoration: BoxDecoration(
-                    color: cardColor,
+                    color: kGwynPanel,
                     borderRadius: AppRadius.circular(_kCardRadius),
-                    border: cardBorder,
+                    border: Border.all(color: kGwynGreenBorder),
                   ),
                   padding: const EdgeInsets.all(32),
                   child: child,
@@ -70,21 +93,14 @@ class LoginBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isMoonfin = ThemeRegistry.active.id == ThemeRegistry.moonfinId;
-    final gradientColors = isMoonfin
-        ? const [Color(0xFF0a0a0a), Color(0xFF1a1a2e), Color(0xFF16213e)]
-        : [
-            AppColorScheme.background,
-            AppColorScheme.surfaceVariant,
-            AppColorScheme.surface,
-          ];
     return Scaffold(
+      backgroundColor: kGwynBg,
       body: Container(
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: gradientColors,
+            colors: [Color(0xFF0B1112), Color(0xFF0F191B), Color(0xFF0B1112)],
           ),
         ),
         child: SafeArea(child: child),
@@ -125,7 +141,6 @@ class _SignInBackScopeState extends State<SignInBackScope> {
     return true;
   }
 
-  // The scope is what makes Android hand Back to the app on a first page.
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: false,

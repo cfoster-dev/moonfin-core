@@ -104,10 +104,14 @@ class _ServerScreenState extends State<ServerScreen> {
       if (!mounted) return;
       final allUsers = merged.values.toList();
 
+      final lastId = GetIt.instance<AuthenticationPreferences>().savedLastUserId;
+      final lastIdx = lastId.isNotEmpty
+          ? allUsers.indexWhere((u) => u.id == lastId)
+          : -1;
       setState(() {
         _server = server;
         _users = allUsers;
-        _selected = 0;
+        _selected = lastIdx >= 0 ? lastIdx : 0;
         _isLoading = false;
         _errorMessage = null;
       });
@@ -525,7 +529,7 @@ class _ServerScreenState extends State<ServerScreen> {
     final color = AppColorScheme.onSurface.withValues(alpha: 0.65);
     return Row(
       children: [
-        Image.asset('assets/images/logo_and_text.png', height: logoHeight),
+        gwynBrandHeader(iconSize: logoHeight, fontSize: logoHeight * 0.45),
         const SizedBox(width: 16),
         Expanded(
           child: Row(

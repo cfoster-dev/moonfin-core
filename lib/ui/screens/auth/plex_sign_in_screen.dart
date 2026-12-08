@@ -182,7 +182,7 @@ class _PlexSignInScreenState extends State<PlexSignInScreen> {
         maxWidth: qrPin == null ? 700 : 900,
         header: Padding(
           padding: const EdgeInsets.only(bottom: 24),
-          child: Image.asset('assets/images/logo_and_text.png', height: 80),
+          child: gwynBrandHeader(iconSize: 68, fontSize: 28),
         ),
         footer: AnimatedContainer(
           duration: const Duration(milliseconds: 180),

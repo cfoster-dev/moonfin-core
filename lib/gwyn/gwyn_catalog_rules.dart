@@ -358,7 +358,7 @@ List<AggregatedItem> gwynSortByNew(List<AggregatedItem> items) {
   return copy;
 }
 
-/// C4: Exact locked 8 British services for Britannia By Service grouping (>=5, strict-GB).
+/// C4: Exact locked 9 British services for Britannia By Service grouping (>=5, provider GB origin).
 const List<String> gwynBritanniaServices = [
   'BBC iPlayer',
   'ITVX',
@@ -383,10 +383,12 @@ bool _isGbToken(String s) {
       v == 'northern ireland';
 }
 
-/// C4 Strict-GB rule:
-/// ProductionLocations MUST be present and non-empty, primary location (index 0)
-/// MUST be GB/UK (no non-GB primary location; missing ProductionLocations is EXCLUDED),
-/// and British Documentaries are excluded everywhere in Britannia.
+/// Britannia GB-origin rule:
+/// - By Service shelves (`allowDocumentaries: true, trustProviderGbOrigin: true`):
+///   documentaries are included and TMDB `with_origin_country=GB` is trusted when
+///   `ProductionLocations` is empty or contains GB/UK (only explicit non-GB-only locations are excluded).
+/// - Curated Britannia rows (`allowDocumentaries: false, trustProviderGbOrigin: false`):
+///   `ProductionLocations` must be present with GB/UK primary, and documentaries are excluded.
 bool gwynIsStrictGbItem(
   AggregatedItem item, {
   bool allowDocumentaries = false,

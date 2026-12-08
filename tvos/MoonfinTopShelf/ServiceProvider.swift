@@ -1,7 +1,7 @@
 import TVServices
 
 private enum TopShelfShared {
-    static let appGroupIdentifier = "group.org.moonfin.app"
+    static let appGroupIdentifier = "group.com.annwn.gwyn"
     static let cacheFileName = "topshelf_cache.json"
 
     static var cacheFileURL: URL? {
@@ -42,60 +42,54 @@ final class ServiceProvider: TVTopShelfContentProvider {
     }
 
     private func buildContent() -> TVTopShelfContent? {
-        guard let fileURL = TopShelfShared.cacheFileURL else { return nil }
+        guard let fileURL = TopShelfShared.cacheFileURL,
+              let data = try? Data(contentsOf: fileURL),
+              let payload = try? JSONDecoder().decode(TopShelfCachePayload.self, from: data)
+        else { return nil }
 
-        guard let data = try? Data(contentsOf: fileURL) else { return nil }
-
-        guard let payload = try? JSONDecoder().decode(TopShelfCachePayload.self, from: data) else { return nil }
-
-        let carouselItems: [TVTopShelfCarouselItem] = payload.sections.flatMap { section in
-            section.items.map { cachedItem in
-                let item = TVTopShelfCarouselItem(identifier: cachedItem.id)
+        var collections: [TVTopShelfItemCollection<TVTopShelfSectionedItem>] = []
+        for section in payload.sections {
+            let items: [TVTopShelfSectionedItem] = section.items.map { cachedItem in
+                let item = TVTopShelfSectionedItem(identifier: cachedItem.id)
                 item.title = cachedItem.title
-                item.contextTitle = section.title
-
+                item.imageShape = .poster
+                if let progress = cachedItem.playbackProgress, progress > 0 {
+                    item.playbackProgress = min(max(progress, 0.0), 1.0)
+                }
                 configureImages(for: item, cachedItem: cachedItem)
-
                 if let playURL = URL(string: cachedItem.playURL) {
                     item.playAction = TVTopShelfAction(url: playURL)
                 }
-
                 if let displayURL = URL(string: cachedItem.displayURL) {
                     item.displayAction = TVTopShelfAction(url: displayURL)
                 }
-
                 return item
+            }
+            if !items.isEmpty {
+                let collection = TVTopShelfItemCollection(items: items)
+                collection.title = section.title
+                collections.append(collection)
             }
         }
 
-        guard !carouselItems.isEmpty else {
+        guard !collections.isEmpty else {
             return nil
         }
 
-        return TVTopShelfCarouselContent(
-            style: .actions,
-            items: carouselItems
-        )
+        return TVTopShelfSectionedContent(sections: collections)
     }
 
     private func configureImages(
-        for item: TVTopShelfCarouselItem,
+        for item: TVTopShelfSectionedItem,
         cachedItem: TopShelfCachePayload.Item
     ) {
-        let image1x = firstValidURL(
-            cachedItem.contentImageURL,
-            cachedItem.imageURL
-        )
-
+        let image1x = firstValidURL(cachedItem.contentImageURL, cachedItem.imageURL)
         let image2x = firstValidURL(cachedItem.imageURL2x)
-
         let resolved1x = image1x ?? image2x
         let resolved2x = image2x ?? image1x
-
         if let resolved1x {
             item.setImageURL(resolved1x, for: .screenScale1x)
         }
-
         if let resolved2x {
             item.setImageURL(resolved2x, for: .screenScale2x)
         }
@@ -103,17 +97,11 @@ final class ServiceProvider: TVTopShelfContentProvider {
 
     private func firstValidURL(_ candidates: String?...) -> URL? {
         for candidate in candidates {
-            guard
-                let candidate,
-                !candidate.isEmpty,
-                let url = URL(string: candidate)
-            else {
+            guard let candidate, !candidate.isEmpty, let url = URL(string: candidate) else {
                 continue
             }
-
             return url
         }
-
         return nil
     }
 }

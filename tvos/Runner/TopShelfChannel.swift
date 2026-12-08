@@ -8,7 +8,7 @@ final class TopShelfChannel: NSObject {
     private var pendingDeepLink: String?
     private var initialDeepLinkRead = false
 
-    private static let appGroupIdentifier = "group.org.moonfin.app"
+    private static let appGroupIdentifier = "group.com.annwn.gwyn"
     private static let cacheFileName = "topshelf_cache.json"
 
     init(messenger: FlutterBinaryMessenger) {

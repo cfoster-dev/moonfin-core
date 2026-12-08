@@ -28,7 +28,9 @@ class DownloadsNavSlot extends StatelessWidget {
 
   /// Whether this device keeps downloads at all.
   static bool isSupported() =>
-      PlatformDetection.supportsOfflineDownloads && !PlatformDetection.isWeb;
+      PlatformDetection.supportsOfflineDownloads &&
+      !PlatformDetection.isWeb &&
+      !PlatformDetection.isTV;
 
   /// Whether this device and the signed in user can download at all.
   static bool isAvailable() => !PlatformDetection.isWeb && userCanDownload();

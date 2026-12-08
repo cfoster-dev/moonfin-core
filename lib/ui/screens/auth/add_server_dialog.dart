@@ -105,7 +105,7 @@ String _brand(ServerType type) => switch (type) {
 };
 
 ButtonStyle _primaryStyle({bool compact = false}) {
-  final accent = AppColorScheme.accent;
+  final accent = const Color(0xFF34F5A5);
   return FilledButton.styleFrom(
     backgroundColor: accent,
     foregroundColor: _onAccent,
@@ -137,7 +137,7 @@ ButtonStyle _ghostStyle() {
   ).copyWith(
     side: WidgetStateProperty.resolveWith(
       (states) => states.contains(WidgetState.focused)
-          ? BorderSide(color: AppColorScheme.accent, width: 2)
+          ? BorderSide(color: const Color(0xFF34F5A5), width: 2)
           : BorderSide.none,
     ),
   );
@@ -177,7 +177,7 @@ class _AddServerButtonState extends State<AddServerButton> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final accent = AppColorScheme.accent;
+    final accent = const Color(0xFF34F5A5);
     final enabled = widget.onPressed != null;
     final lit = enabled && (_hovered || _focused);
     final button = AnimatedOpacity(
@@ -700,7 +700,7 @@ class _AddServerDialogState extends State<AddServerDialog> {
   );
 
   Widget _chooseStep(AppLocalizations l10n) {
-    final accent = AppColorScheme.accent;
+    final accent = const Color(0xFF34F5A5);
     final plex = _serverTint(ServerType.plex);
     final emby = _serverTint(ServerType.emby);
     return Column(
@@ -758,7 +758,7 @@ class _AddServerDialogState extends State<AddServerDialog> {
       children: [
         _header(
           title: l10n.connectToServer,
-          subtitle: l10n.addServerAddressHelp,
+          subtitle: '${l10n.addServerAddressHelp} If using the prefilled host, append your config suffix.',
           leading: _startedOnAddress
               ? null
               : _RoundIconButton(
@@ -846,7 +846,7 @@ class _AddServerDialogState extends State<AddServerDialog> {
   );
 
   Widget _field(AppLocalizations l10n) {
-    final accent = AppColorScheme.accent;
+    final accent = const Color(0xFF34F5A5);
     final focused = _addressFocus.hasFocus;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 150),
@@ -948,7 +948,7 @@ class _AddServerDialogState extends State<AddServerDialog> {
             fillColor: focused ? _fg(1) : _fg(0.08),
             borderRadius: 16,
             borderColor: _fg(0.12),
-            focusedBorderColor: AppColorScheme.accent,
+            focusedBorderColor: const Color(0xFF34F5A5),
             hintStyle: TextStyle(
               color: focused
                   ? AppColors.black.withValues(alpha: 0.5)
@@ -1164,7 +1164,7 @@ class _ChoiceCardState extends State<_ChoiceCard> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = AppColorScheme.accent;
+    final accent = const Color(0xFF34F5A5);
     final lit = _hovered || _focused;
     final card = AnimatedScale(
       scale: _focused && PlatformDetection.isTV ? 1.02 : 1,
@@ -1289,7 +1289,7 @@ class _RoundIconButton extends StatelessWidget {
           ).copyWith(
             side: WidgetStateProperty.resolveWith(
               (states) => states.contains(WidgetState.focused)
-                  ? BorderSide(color: AppColorScheme.accent, width: 2)
+                  ? BorderSide(color: const Color(0xFF34F5A5), width: 2)
                   : BorderSide.none,
             ),
           ),

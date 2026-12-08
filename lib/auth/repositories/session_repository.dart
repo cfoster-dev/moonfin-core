@@ -388,17 +388,19 @@ class SessionRepository {
         validatedUser = await client.usersApi.getCurrentUser();
       } on DioException catch (e) {
         if (e.response?.statusCode == 401) {
-          _logger.w('Stored access token was rejected. Logging out.');
-          // Point the teardown at this session so it removes the right
-          // stored credentials.
-          _forgetUnrememberedPinOfActive();
-          _activeServerId = serverId;
-          _activeUserId = userId;
-          await destroyCurrentSession(tokenKnownInvalid: true);
-          appRouter.go(
-            '${Destinations.login}?serverId=$serverId&username=${Uri.encodeComponent(user.name)}',
-          );
-          return false;
+          final revoked = await _confirmSessionRevoked(client);
+          if (revoked) {
+            _logger.w('Stored access token was revoked by server. Prompting Quick Connect.');
+            _forgetUnrememberedPinOfActive();
+            _activeServerId = serverId;
+            _activeUserId = userId;
+            await destroyCurrentSession(tokenKnownInvalid: true);
+            appRouter.go(
+              '${Destinations.login}?serverId=$serverId&username=${Uri.encodeComponent(user.name)}&revoked=true',
+            );
+            return false;
+          }
+          _logger.w('Transient 401 during session restore; keeping stored session.');
         }
         // Anything else is the server being unreachable, and startup still
         // has to reach the offline experience.
@@ -621,12 +623,16 @@ class SessionRepository {
       }
     } on DioException catch (e) {
       if (e.response?.statusCode == 401) {
-        _logger.w('Access token expired or unauthorized. Logging out.');
-        await destroyCurrentSession(tokenKnownInvalid: true);
-        appRouter.go(
-          '${Destinations.login}?serverId=$serverId&username=${Uri.encodeComponent(user.name)}',
-        );
-        return false;
+        final revoked = await _confirmSessionRevoked(client);
+        if (revoked) {
+          _logger.w('Access token revoked by server. Prompting Quick Connect.');
+          await destroyCurrentSession(tokenKnownInvalid: true);
+          appRouter.go(
+            '${Destinations.login}?serverId=$serverId&username=${Uri.encodeComponent(user.name)}&revoked=true',
+          );
+          return false;
+        }
+        _logger.w('Transient 401 during background user refresh; keeping session.');
       }
     } catch (_) {}
     return true;
@@ -858,6 +864,26 @@ class SessionRepository {
   int get activeSiloSiblingCount {
     final serverId = _activeServerId;
     return serverId == null ? 0 : _siloSiblings(serverId, _activeUserId).length;
+  }
+
+  /// Retries once after a brief delay and verifies the server answers public
+  /// system info before treating a 401 as an explicit server-side revocation.
+  Future<bool> _confirmSessionRevoked(MediaServerClient client) async {
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      await client.usersApi.getCurrentUser();
+      return false;
+    } on DioException catch (retryErr) {
+      if (retryErr.response?.statusCode != 401) return false;
+      try {
+        await client.systemApi.getPublicSystemInfo();
+        return true;
+      } catch (_) {
+        return false;
+      }
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<bool> _pingsInTime(MediaServerClient client) async {

@@ -105,6 +105,11 @@ class AppUpdateService {
     required bool respectNotificationPreference,
     required bool suppressIfAlreadyNotified,
   }) async {
+    // Gwyn distributes via sideload/atvloadly; in-app GitHub release checks are disabled.
+    return const DesktopUpdateCheckResult(
+      status: DesktopUpdateCheckStatus.unsupportedPlatform,
+    );
+    // ignore: dead_code
     if (!AppDistribution.supportsInAppUpdates) {
       return const DesktopUpdateCheckResult(
         status: DesktopUpdateCheckStatus.unsupportedPlatform,

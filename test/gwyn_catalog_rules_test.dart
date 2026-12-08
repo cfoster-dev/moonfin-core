@@ -1,3 +1,5 @@
+import 'package:moonfin/ui/widgets/downloads_nav_slot.dart';
+import 'package:moonfin/util/platform_detection.dart';
 import 'package:flutter/material.dart';
 import 'dart:io';
 import 'dart:ui';
@@ -451,5 +453,11 @@ void main() {
     final secGb = _item('s1', 'Co-Prod GB', type: 'Movie', raw: {'ProductionLocations': ['United States', 'United Kingdom'], 'ProviderIds': {'Tmdb': '2'}});
     final groups = buildBritanniaServiceGroups(folders, {'f_sel': [emptyLoc, secGb]}, minItems: 1);
     expect(groups.first.items.map((e) => e.id).toList(), unorderedEquals(['e1', 's1']));
+  });
+
+  test('v186 Item 1: DownloadsNavSlot is never supported on TV regardless of download state', () {
+    PlatformDetection.setTvMode(true);
+    addTearDown(() => PlatformDetection.setTvMode(false));
+    expect(DownloadsNavSlot.isSupported(), isFalse);
   });
 }

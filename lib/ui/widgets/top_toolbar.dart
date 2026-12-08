@@ -1746,7 +1746,7 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
               ),
               ],
               _gap(),
-              if (DownloadsNavSlot.isOffered())
+              if (!PlatformDetection.isTV && DownloadsNavSlot.isOffered())
                 _orderButton(
                   order: 97,
                   // The slot is taken here rather than inside the builder, so

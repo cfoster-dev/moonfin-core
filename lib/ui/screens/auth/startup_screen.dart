@@ -18,6 +18,7 @@ import '../../../preview/preview_mode.dart';
 import '../../../preview/preview_session.dart';
 import '../../navigation/destinations.dart';
 import '../../widgets/adaptive/adaptive_dialog.dart';
+import '../../widgets/login_scaffold.dart';
 import '../../widgets/overlay_sheet.dart';
 import '../../widgets/pin_entry_dialog.dart';
 import '../../widgets/focus/request_initial_focus.dart';
@@ -220,18 +221,14 @@ class _StartupScreenState extends State<StartupScreen>
       RequestInitialFocus(child: _buildContent(context));
 
   Widget _buildContent(BuildContext context) {
-    final gradientColors = [
-      AppColorScheme.background,
-      AppColorScheme.surfaceVariant,
-      AppColorScheme.surface,
-    ];
     return Scaffold(
+      backgroundColor: kGwynBg,
       body: Container(
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: gradientColors,
+            colors: [Color(0xFF0B1112), Color(0xFF0F191B), Color(0xFF0B1112)],
           ),
         ),
         child: Center(
@@ -240,17 +237,17 @@ class _StartupScreenState extends State<StartupScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Image.asset(
-                  'assets/images/logo_and_text.png',
-                  height: _isLargeScreen ? 80 : 56,
+                gwynBrandHeader(
+                  iconSize: _isLargeScreen ? 76 : 56,
+                  fontSize: _isLargeScreen ? 32 : 24,
                 ),
                 const SizedBox(height: 32),
-                SizedBox(
+                const SizedBox(
                   height: 24,
                   width: 24,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: AppColorScheme.accent.withValues(alpha: 0.7),
+                    color: kGwynGreen,
                   ),
                 ),
               ],
