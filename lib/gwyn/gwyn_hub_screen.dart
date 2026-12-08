@@ -114,6 +114,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       _selectedTab = 0;
       _selectedSubTitle = null;
       _selectedSubId = null;
+      _selectedServiceGroup = null;
       _topFolders = [];
       _childrenCache.clear();
       _loadHub();
@@ -946,7 +947,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
             OutlinedButton.icon(
               onPressed: () => setState(() => _selectedServiceGroup = null),
               icon: const Icon(Icons.arrow_back, color: _green, size: 18),
-              label: Text('Back to $hubTitle', style: const TextStyle(color: _green)),
+              label: const Text('Back to Britannia', style: const TextStyle(color: _green)),
               style: OutlinedButton.styleFrom(side: const BorderSide(color: _green)),
             ),
             const SizedBox(width: 16),
