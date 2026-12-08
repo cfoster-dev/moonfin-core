@@ -75,7 +75,11 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
 
   String get _resolvedServerId {
     final sid = widget.serverId;
-    return (sid != null && sid.isNotEmpty) ? sid : _client.baseUrl;
+    if (sid != null && sid.isNotEmpty) return sid;
+    if (GetIt.instance.isRegistered<MediaServerClientFactory>()) {
+      return GetIt.instance<MediaServerClientFactory>().serverIdOf(_client);
+    }
+    return _client.baseUrl;
   }
 
   String get _resolvedUserId => widget.userId ?? _client.userId ?? '';
