@@ -143,6 +143,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     String sortOrder = 'Ascending',
     String? includeItemType,
     bool skipCache = false,
+    bool paginateAll = false,
   }) async {
     final key = _childCacheKey(
       parentId,
@@ -154,28 +155,65 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     if (!skipCache && _childrenCache.containsKey(key)) {
       return _childrenCache[key]!;
     }
-    final res = await _client.itemsApi.getItems(
-      parentId: parentId,
-      recursive: includeItemType != null,
-      includeItemTypes: includeItemType != null ? [includeItemType] : null,
-      sortBy: sortBy,
-      sortOrder: sortOrder,
-      startIndex: 0,
-      limit: limit,
-      fields: 'ProductionLocations,Studios,Tags,Genres,Overview',
-      enableTotalRecordCount: true,
-    );
-    final raw = (res['Items'] as List?) ?? const [];
     final sid = _resolvedServerId;
-    final list = raw
-        .whereType<Map<String, dynamic>>()
-        .map((m) => AggregatedItem(
-              id: (m['Id'] ?? '').toString(),
-              serverId: sid,
-              rawData: m,
-            ))
-        .where((i) => i.id.isNotEmpty)
-        .toList();
+    final list = <AggregatedItem>[];
+    final seenIds = <String>{};
+    if (!paginateAll) {
+      final res = await _client.itemsApi.getItems(
+        parentId: parentId,
+        recursive: includeItemType != null,
+        includeItemTypes: includeItemType != null ? [includeItemType] : null,
+        sortBy: sortBy,
+        sortOrder: sortOrder,
+        startIndex: 0,
+        limit: limit,
+        fields: 'ProductionLocations,Studios,Tags,Genres,Overview',
+        enableTotalRecordCount: true,
+      );
+      final raw = (res['Items'] as List?) ?? const [];
+      for (final m in raw.whereType<Map<String, dynamic>>()) {
+        final item = AggregatedItem(
+          id: (m['Id'] ?? '').toString(),
+          serverId: sid,
+          rawData: m,
+        );
+        if (item.id.isNotEmpty && seenIds.add(item.id)) list.add(item);
+      }
+    } else {
+      const pageSize = 50;
+      const maxPages = 30;
+      var startIndex = 0;
+      var pages = 0;
+      while (pages < maxPages) {
+        final res = await _client.itemsApi.getItems(
+          parentId: parentId,
+          recursive: includeItemType != null,
+          includeItemTypes: includeItemType != null ? [includeItemType] : null,
+          sortBy: sortBy,
+          sortOrder: sortOrder,
+          startIndex: startIndex,
+          limit: pageSize,
+          fields: 'ProductionLocations,Studios,Tags,Genres,Overview',
+          enableTotalRecordCount: true,
+        );
+        pages++;
+        final raw = (res['Items'] as List?) ?? const [];
+        if (raw.isEmpty) break;
+        for (final m in raw.whereType<Map<String, dynamic>>()) {
+          final item = AggregatedItem(
+            id: (m['Id'] ?? '').toString(),
+            serverId: sid,
+            rawData: m,
+          );
+          if (item.id.isNotEmpty && seenIds.add(item.id)) list.add(item);
+        }
+        startIndex += raw.length;
+        final totalCount = (res['TotalRecordCount'] as num?)?.toInt();
+        if (totalCount != null && startIndex >= totalCount) break;
+        if (totalCount == null && raw.length < pageSize) break;
+      }
+      debugPrint('GWYN_PAGINATE:$parentId:pages=$pages:items=${list.length}');
+    }
     // R4 guarded swap: only overwrite existing cached child list if non-empty
     // and not shrunk below 50% of its last-good item count.
     final prev = _childrenCache[key];
@@ -306,7 +344,12 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                       final st = (sub.type ?? '').toLowerCase();
                       if (st == 'folder' || st == 'collectionfolder' || st == 'boxset') {
                         try {
-                          await _fetchChildren(sub.id, limit: 200, skipCache: true);
+                          await _fetchChildren(
+                            sub.id,
+                            limit: 200,
+                            skipCache: true,
+                            paginateAll: fn == 'by service',
+                          );
                         } catch (_) {}
                       }
                     }),

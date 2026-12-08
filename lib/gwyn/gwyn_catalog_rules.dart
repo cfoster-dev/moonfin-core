@@ -444,36 +444,18 @@ List<GwynTopicRow> buildBritanniaServiceGroups(
       }
     }
 
-    // Match explicit service folders (excluding British Documentaries)
+    // Match explicit service folders only (excluding British Documentaries and substring collisions like PBS vs PBS Masterpiece)
     final matchingFolders = folders.where((f) {
-      final fn = f.name.toLowerCase();
-      return !fn.contains('documentar') && (fn == sLower || fn.contains(sLower));
+      final fn = f.name.trim().toLowerCase();
+      if (fn.contains('documentar')) return false;
+      return fn == sLower ||
+          fn == '$sLower series' ||
+          fn == '$sLower movies';
     });
     for (final f in matchingFolders) {
       final kids = loadedChildren[f.id] ?? const [];
       for (final item in kids) {
         tryAdd(item);
-      }
-    }
-
-    // Also match Studios / Tags across loaded Britannia folders
-    for (final f in folders) {
-      if (f.name.toLowerCase().contains('documentar')) continue;
-      final kids = loadedChildren[f.id] ?? const [];
-      for (final item in kids) {
-        final key = _britanniaCanonicalKey(item);
-        if (seenKeys.contains(key)) continue;
-        final studios = (item.rawData['Studios'] as List?)
-                ?.map((e) => (e is Map ? e['Name'] : e).toString().toLowerCase())
-                .toList() ??
-            const [];
-        final tags = (item.rawData['Tags'] as List?)
-                ?.map((e) => e.toString().toLowerCase())
-                .toList() ??
-            const [];
-        if (studios.any((st) => st.contains(sLower)) || tags.any((tg) => tg.contains(sLower))) {
-          tryAdd(item);
-        }
       }
     }
 

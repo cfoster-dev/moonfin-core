@@ -420,4 +420,26 @@ void main() {
     expect(rows.first.items.length, 1);
     expect(gwynIsStrictGbItem(docSeries), isFalse);
   });
+
+  test('v185 B1: Service shelf uses provider folders only (no studio union, no PBS substring double-count)', () {
+    final folders = [
+      _item('f_pbs', 'PBS', type: 'Folder'),
+      _item('f_pbsm', 'PBS Masterpiece', type: 'Folder'),
+      _item('f_other', 'Spotlight', type: 'Folder'),
+    ];
+    final loaded = {
+      'f_pbs': [
+        _item('p1', 'PBS Only', type: 'Series', raw: {'ProductionLocations': ['GB'], 'ProviderIds': {'Tmdb': '101'}}),
+      ],
+      'f_pbsm': [
+        _item('pm1', 'Masterpiece Only', type: 'Series', raw: {'ProductionLocations': ['GB'], 'ProviderIds': {'Tmdb': '202'}}),
+      ],
+      'f_other': [
+        _item('s1', 'Studio Tagged PBS', type: 'Series', raw: {'ProductionLocations': ['GB'], 'ProviderIds': {'Tmdb': '303'}, 'Studios': [{'Name': 'PBS'}]}),
+      ],
+    };
+    final groups = buildBritanniaServiceGroups(folders, loaded, minItems: 1);
+    final pbs = groups.firstWhere((g) => g.title == 'PBS');
+    expect(pbs.items.map((e) => e.id).toList(), ['p1']);
+  });
 }
