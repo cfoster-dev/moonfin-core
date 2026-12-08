@@ -14181,7 +14181,7 @@ class _DetailActionButtonState extends State<_DetailActionButton>
                   size: 24 * scale,
                 ));
 
-    if (isMobile) {
+    if (isMobile && !labeledPlay) {
       // Vertical tile: circular icon with its label always shown underneath.
       return SizedBox(
         width: 66,
