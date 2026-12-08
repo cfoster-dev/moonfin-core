@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:get_it/get_it.dart';
 import 'package:server_core/server_core.dart';
 
@@ -90,10 +94,42 @@ class UserViewsRepository extends ChangeNotifier {
 
   UserViewsRepository(this._client);
 
+  String get _viewsCacheKey => 'gwyn_user_views_cache_${_client.userId ?? 'anon'}';
+
+  Future<void> _persistViewsResponse(Map<String, dynamic> response) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_viewsCacheKey, jsonEncode(response));
+    } catch (_) {}
+  }
+
+  Future<Map<String, dynamic>?> _readPersistedViewsResponse() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_viewsCacheKey);
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) return decoded;
+      if (decoded is Map) return decoded.cast<String, dynamic>();
+    } catch (_) {}
+    return null;
+  }
+
   Future<List<AggregatedLibrary>> getAllViews() =>
-      _inFlightViews ??= loadUserViews(
-        _client,
-      ).whenComplete(() => _inFlightViews = null);
+      _inFlightViews ??= _loadAllViewsWithFallback()
+          .whenComplete(() => _inFlightViews = null);
+
+  Future<List<AggregatedLibrary>> _loadAllViewsWithFallback() async {
+    try {
+      final res = await _client.userViewsApi.getUserViews(includeHidden: false);
+      unawaited(_persistViewsResponse(res));
+      return _parseUserViews(res);
+    } catch (_) {
+      final cached = _hiddenResponseCache ?? await _readPersistedViewsResponse();
+      if (cached != null) return _parseUserViews(cached);
+      rethrow;
+    }
+  }
 
   // Kept for the session, since every screen's nav chrome asks for the views
   // when it mounts. [invalidateViews] and a configuration change drop it.
@@ -104,7 +140,19 @@ class UserViewsRepository extends ChangeNotifier {
     if (cached != null) return Future.value(cached);
     return _inFlightHiddenResponse ??= _client.userViewsApi
         .getUserViews(includeHidden: true)
-        .then((response) => _hiddenResponseCache = response)
+        .then((response) {
+          _hiddenResponseCache = response;
+          unawaited(_persistViewsResponse(response));
+          return response;
+        })
+        .catchError((Object e) async {
+          final persisted = await _readPersistedViewsResponse();
+          if (persisted != null) {
+            _hiddenResponseCache = persisted;
+            return persisted;
+          }
+          throw e;
+        })
         .whenComplete(() => _inFlightHiddenResponse = null);
   }
 
@@ -130,12 +178,17 @@ class UserViewsRepository extends ChangeNotifier {
   }
 
   Future<List<AggregatedLibrary>> getUserViews() async {
-    final excludes = await _excludesFrom(cachedUserConfiguration());
+    Set<String>? excludes;
+    try {
+      excludes = await _excludesFrom(cachedUserConfiguration());
+    } catch (_) {
+      excludes = null;
+    }
     if (excludes == null) return getAllViews();
 
     final views = await getAllViewsIncludingHidden();
     if (excludes.isEmpty) return views;
-    return views.where((v) => !excludes.contains(v.id)).toList();
+    return views.where((v) => !excludes!.contains(v.id)).toList();
   }
 
   /// The configuration as last read, fetching it once when nothing is cached.

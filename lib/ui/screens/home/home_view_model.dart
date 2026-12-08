@@ -21,6 +21,7 @@ import '../../../data/repositories/user_views_repository.dart';
 import '../../../data/utils/latest_media_row_normalizer.dart';
 import '../../../data/services/connectivity_service.dart';
 import '../../../data/services/home_row_cache_store.dart';
+import '../../../data/services/media_server_client_factory.dart';
 import '../../../data/services/ios_widget_service.dart';
 import '../../../data/services/row_data_source.dart';
 import '../../../data/services/topshelf_service.dart';
@@ -139,7 +140,9 @@ class HomeViewModel extends ChangeNotifier {
   Map<String, dynamic>? _seasonalMemo;
   String? _seasonalMemoKey;
 
-  String get _serverId => _client.baseUrl;
+  String get _serverId => GetIt.instance.isRegistered<MediaServerClientFactory>()
+      ? GetIt.instance<MediaServerClientFactory>().serverIdOf(_client)
+      : _client.baseUrl;
   MediaBarViewModel get mediaBarViewModel => _mediaBarViewModel;
 
   // TV can't download, so it never enters offline browsing mode and keeps
