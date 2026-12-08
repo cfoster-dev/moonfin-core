@@ -191,17 +191,13 @@ class _ExpandableIconButtonState extends State<ExpandableIconButton> {
     final baseColor = widget.baseColor ?? AppColorScheme.onSurface.withValues(alpha: 0.6);
     final useBaseForFocus = widget.baseColor != null;
 
-    final bgColor = leanbackFocused
-        ? AppColorScheme.onSurface
-        : (focusVisible || hoverActive)
-        ? focusColor.withValues(alpha: 0.18)
+    final bgColor = (focusVisible || hoverActive)
+        ? focusColor.withValues(alpha: 0.22)
         : Colors.transparent;
 
-    final fgColor = leanbackFocused
-      ? AppColors.black
-      : (focusVisible || hoverActive)
-      ? (useBaseForFocus ? baseColor : focusColor)
-      : baseColor;
+    final fgColor = (focusVisible || hoverActive)
+        ? const Color(0xFF34F5A5)
+        : (useBaseForFocus ? baseColor : baseColor);
 
     final hoverEnabled = !isTV;
     return MouseRegion(
@@ -253,9 +249,9 @@ class _ExpandableIconButtonState extends State<ExpandableIconButton> {
                       ),
                     )
                   : FocusTheme.focusDecoration(
-                      isFocused: focusVisible && isMobile,
+                      isFocused: focusVisible,
                       radius: effectiveBorderRadius,
-                      color: focusColor,
+                      color: const Color(0xFF34F5A5),
                       backgroundColor: bgColor,
                     ),
               padding: EdgeInsets.symmetric(

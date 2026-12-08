@@ -7765,8 +7765,8 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
               ? !(boxSetAllWatched || boxSetAllUnwatched)
               : (hasProgress && !isPhoto)))
         DetailButton.restart: _DetailActionButton(
-          label: isBook ? l10n.startOver : l10n.restart,
-          icon: Icons.restart_alt,
+          label: isBook ? l10n.startOver : 'Play from Start',
+          icon: Icons.replay_rounded,
           onPressed: () => _play(context, item),
           onLongPress: isVideo
               ? () => _showAdvancedPlaybackMenu(
@@ -14056,17 +14056,19 @@ class _DetailActionButtonState extends State<_DetailActionButton>
         fill: host!.fullWidthPrimary,
       );
     }
+    final isRestartButton =
+        widget.icon == Icons.replay_rounded || widget.icon == Icons.restart_alt;
     final labelUnder = host?.labelsUnderCircles ?? false;
-    // With the circles' labels under them, Play keeps its own in the pill.
-    final labeledPlay = widget.isPrimary && labelUnder;
-    // Only focus grows a circle. A hovered one that no longer fit its line
-    // would wrap to the next, out from under the pointer, then shrink and wrap
-    // back.
+    // Gwyn Piece 3b: Primary Play/Resume and secondary Play from Start always
+    // render as expanded icon+text pills with larger targets.
+    final labeledPlay = widget.isPrimary || isRestartButton;
     final isExpanded = labeledPlay || (focusShown && !labelUnder);
     final scale = _modernButtonScale(context);
     final double height = widget.isPrimary
-        ? (isMobile ? 50.0 : 54.0 * scale)
-        : (isMobile ? 48.0 : 52.0 * scale);
+        ? (isMobile ? 52.0 : 58.0 * scale)
+        : (isRestartButton
+            ? (isMobile ? 50.0 : 54.0 * scale)
+            : (isMobile ? 48.0 : 52.0 * scale));
 
     // Portrait spans the primary Play full width (circular secondary actions
     // wrap beneath); landscape keeps it content-width, inline with them.
@@ -14133,39 +14135,49 @@ class _DetailActionButtonState extends State<_DetailActionButton>
       return SizedBox(width: double.infinity, child: pillInner);
     }
 
-    final containerColor = showHighlight
-        ? AppColorScheme.buttonFocused
-        : (accentPrimary
-              ? AppColorScheme.accent
-              : (widget.isActive
-                    ? (widget.activeColor ?? AppColorScheme.accent).withValues(
-                        alpha: 0.18,
-                      )
-                    : Colors.white.withValues(alpha: 0.06)));
+    const gwynGreen = Color(0xFF34F5A5);
+    const gwynDark = Color(0xFF0B1112);
+    final containerColor = widget.isPrimary
+        ? gwynGreen
+        : (isRestartButton
+            ? (showHighlight ? gwynGreen.withValues(alpha: 0.18) : const Color(0xFF131D1F))
+            : (showHighlight
+                ? AppColorScheme.buttonFocused
+                : (accentPrimary
+                    ? AppColorScheme.accent
+                    : (widget.isActive
+                        ? (widget.activeColor ?? AppColorScheme.accent).withValues(alpha: 0.18)
+                        : Colors.white.withValues(alpha: 0.06)))));
 
-    final borderColor = showHighlight
-        ? focusColor
-        : (accentPrimary
-              ? Colors.transparent
-              : AppColorScheme.onSurface.withValues(alpha: 0.35));
+    final borderColor = widget.isPrimary
+        ? (showHighlight ? Colors.white : gwynGreen)
+        : (isRestartButton
+            ? (showHighlight ? gwynGreen : const Color(0x9934F5A5))
+            : (showHighlight
+                ? focusColor
+                : (accentPrimary
+                    ? Colors.transparent
+                    : AppColorScheme.onSurface.withValues(alpha: 0.35))));
+
+    final effectiveLabelColor = widget.isPrimary
+        ? gwynDark
+        : (isRestartButton ? Colors.white : labelColor);
 
     final iconWidget = widget.isPrimary
         ? AdaptiveIcon(
-            widget.icon ?? Icons.play_arrow,
-            color: (widget.icon == Icons.favorite && widget.isActive)
-                ? const Color(0xFFE50914)
-                : (accentPrimary && !showHighlight
-                      ? AppColorScheme.onAccent
-                      : iconColor),
-            size: 24 * scale,
+            widget.icon ?? Icons.play_arrow_rounded,
+            color: gwynDark,
+            size: 26 * scale,
           )
         : (widget.iconBuilder != null
               ? widget.iconBuilder!(36 * scale, iconColor)
               : AdaptiveIcon(
                   widget.icon!,
-                  color: (widget.icon == Icons.favorite && widget.isActive)
-                      ? const Color(0xFFE50914)
-                      : iconColor,
+                  color: isRestartButton
+                      ? gwynGreen
+                      : ((widget.icon == Icons.favorite && widget.isActive)
+                          ? const Color(0xFFE50914)
+                          : iconColor),
                   size: 24 * scale,
                 ));
 
@@ -14215,7 +14227,7 @@ class _DetailActionButtonState extends State<_DetailActionButton>
     // A labeled Play keeps its label all the time, so it gets the room for
     // one like "Resume from 1h 12m" without scrolling it.
     final double maxWidth = isExpanded
-        ? (labeledPlay ? 280.0 : 200.0) * scale
+        ? (widget.isPrimary ? 310.0 : (isRestartButton ? 250.0 : 200.0)) * scale
         : height;
     final double maxLabelWidth =
         (maxWidth -
@@ -14264,15 +14276,15 @@ class _DetailActionButtonState extends State<_DetailActionButton>
                     text: widget.label,
                     style:
                         Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: labelColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
+                          color: effectiveLabelColor,
+                          fontWeight: FontWeight.w800,
+                          fontSize: labeledPlay ? 15 : 13,
                           height: 1.1,
                         ) ??
                         TextStyle(
-                          color: labelColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
+                          color: effectiveLabelColor,
+                          fontWeight: FontWeight.w800,
+                          fontSize: labeledPlay ? 15 : 13,
                           height: 1.1,
                         ),
                   ),
@@ -14285,7 +14297,7 @@ class _DetailActionButtonState extends State<_DetailActionButton>
     );
     // The tooltip stays while focused, since taking it away would rebuild the
     // circle and skip its grow animation.
-    if (!labelUnder) {
+    if (!labelUnder || labeledPlay) {
       return widget.label.isEmpty
           ? circle
           : Tooltip(

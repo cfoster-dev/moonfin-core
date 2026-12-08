@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'dart:io';
 import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
@@ -338,5 +339,28 @@ void main() {
     expect(sp.getBool('pref_library_folder_view_movies'), isNot(true));
     expect(prefs.get(UserPreferences.groupItemsIntoCollections.withKey('${UserPreferences.groupItemsIntoCollections.key}_fresh_s1_u1')), isTrue);
     expect(prefs.get(UserPreferences.homeSectionsJson.withKey('${UserPreferences.homeSectionsJson.key}_fresh_s1_u1')), isNotEmpty);
+  });
+
+  test('Piece 1: top-bar item count, order, and Material icons match Chris and Katie lock', () {
+    AggregatedLibrary lib(String id, String name, String type) =>
+        AggregatedLibrary(id: id, name: name, collectionType: type, serverId: 's1');
+    final chrisLibs = [
+      lib('1', 'Collections', 'boxsets'),
+      lib('2', 'Anime', 'tvshows'),
+      lib('3', 'Movies', 'movies'),
+      lib('4', 'Channels', 'movies'),
+      lib('5', 'Series', 'tvshows'),
+    ];
+    final katieLibs = [
+      ...chrisLibs,
+      lib('6', 'Awen', 'movies'),
+      lib('7', 'Britannia', 'tvshows'),
+      lib('8', 'Documentaries', 'movies'),
+    ];
+    final chrisNav = gwynCollapseNavLibraries(chrisLibs);
+    final katieNav = gwynCollapseNavLibraries(katieLibs);
+    expect(chrisNav.map((h) => h.displayName).toList(), ['Channels', 'Movies', 'Series', 'Anime', 'Collections']);
+    expect(katieNav.map((h) => h.displayName).toList(), ['Channels', 'Movies', 'Series', 'Anime', 'Collections', 'Documentaries', 'Britannia', 'Awen']);
+    expect(gwynTopBarIconForLibraryName('Awen'), Icons.nightlight_round);
   });
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import '../data/models/aggregated_item.dart';
 import '../data/models/aggregated_library.dart';
 
@@ -800,4 +801,21 @@ String gwynStableHashHex(String input) {
     hash = (hash * prime) & 0xffffffffffffffff;
   }
   return hash.toRadixString(16).padLeft(16, '0');
+}
+
+/// Piece 1: Locked Gwyn top bar Material icons by library role.
+IconData? gwynTopBarIconForLibraryName(String name) {
+  final c = gwynClassifyViewRole(name);
+  if (c == null) return null;
+  return switch (c.roleKey) {
+    'channels' => Icons.grid_view_rounded,
+    'movies' => Icons.movie_rounded,
+    'series' => Icons.video_library_rounded,
+    'anime' => Icons.auto_awesome,
+    'collections' => Icons.layers_rounded,
+    'documentaries' => Icons.public,
+    'britannia' => Icons.workspace_premium,
+    'awen' => Icons.nightlight_round,
+    _ => null,
+  };
 }

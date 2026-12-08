@@ -4,6 +4,7 @@ import 'package:server_core/server_core.dart';
 
 import '../data/models/aggregated_item.dart';
 import '../data/models/aggregated_library.dart';
+import '../gwyn/gwyn_catalog_rules.dart';
 import '../data/models/home_row.dart';
 import '../ui/navigation/destinations.dart';
 
@@ -153,6 +154,8 @@ const IconData gameLibraryIcon = Icons.sports_esports;
 
 /// The icon for a library's type, shared by Library Order and the nav buttons.
 IconData libraryIcon(AggregatedLibrary library) {
+  final gwynIcon = gwynTopBarIconForLibraryName(library.name);
+  if (gwynIcon != null) return gwynIcon;
   if (isGameLibrary(library.id, library.collectionType, library.name)) {
     return gameLibraryIcon;
   }

@@ -204,14 +204,14 @@ class _SkipSegmentOverlayState extends State<SkipSegmentOverlay> {
                         ),
                         tint: AppColorScheme.surface.withValues(alpha: 0.18),
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 10, 16, 10),
+                          padding: const EdgeInsets.fromLTRB(22, 12, 20, 12),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
+                              const Icon(
                                 Icons.skip_next_rounded,
-                                color: AppColorScheme.accent,
-                                size: 20,
+                                color: Color(0xFF34F5A5),
+                                size: 22,
                               ),
                               const SizedBox(width: 9),
                               Text(

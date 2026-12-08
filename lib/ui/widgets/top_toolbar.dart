@@ -1403,13 +1403,8 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
             height: avatarSize,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: (avatarFocusVisible && !PlatformDetection.isTV)
-                  ? Border.fromBorderSide(
-                      ThemeRegistry.active.borders.focusBorder,
-                    )
-                  : null,
-              color: (avatarFocusVisible && PlatformDetection.isTV)
-                  ? Colors.white
+              border: avatarFocusVisible
+                  ? Border.all(color: const Color(0xFF34F5A5), width: 2.5)
                   : null,
             ),
             child: ClipOval(

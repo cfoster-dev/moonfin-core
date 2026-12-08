@@ -421,13 +421,8 @@ class _NextUpOverlayState extends State<NextUpOverlay>
                                   autofocus: widget.focusNode == null,
                                   onPressed: primaryAction,
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: tvFocusMode
-                                        ? (_playFocused
-                                              ? AppColorScheme.accent
-                                              : AppColorScheme.surfaceVariant
-                                                    .scaleAlpha(0.9))
-                                        : AppColorScheme.accent,
-                                    foregroundColor: Colors.white,
+                                    backgroundColor: const Color(0xFF34F5A5),
+                                    foregroundColor: const Color(0xFF0B1112),
                                     side: _playFocused
                                         ? ThemeRegistry
                                               .active

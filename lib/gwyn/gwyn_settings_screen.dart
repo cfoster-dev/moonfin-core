@@ -37,6 +37,14 @@ class _GwynSettingsScreenState extends State<GwynSettingsScreen> {
     'About',
   ];
 
+  static const _sectionIcons = <IconData>[
+    Icons.play_arrow_rounded,
+    Icons.view_list_rounded,
+    Icons.palette_outlined,
+    Icons.dns_outlined,
+    Icons.info_outline,
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -141,7 +149,18 @@ class _GwynSettingsScreenState extends State<GwynSettingsScreen> {
                   for (var i = 0; i < _sections.length; i++)
                     ChoiceChip(
                       key: ValueKey('gwyn_settings_tab_${_sections[i]}'),
-                      label: Text(_sections[i]),
+                      label: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _sectionIcons[i],
+                            size: 18,
+                            color: _sectionIndex == i ? Colors.black : _green,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(_sections[i]),
+                        ],
+                      ),
                       selected: _sectionIndex == i,
                       selectedColor: _green,
                       backgroundColor: _panel,
