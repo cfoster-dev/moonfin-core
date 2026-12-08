@@ -14549,7 +14549,7 @@ class _DetailActionButtonState extends State<_DetailActionButton>
           onTap: widget.onPressed,
           onLongPress: widget.onLongPress,
           onSecondaryTap: widget.onLongPress,
-          child: modern
+          child: (modern || widget.isPrimary || widget.icon == Icons.replay_rounded || widget.icon == Icons.restart_alt)
               ? _buildModernChild(
                   context,
                   isMobile: isMobile,

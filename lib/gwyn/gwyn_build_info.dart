@@ -1,6 +1,6 @@
 /// Build version derived from pubspec.yaml (verified by tests) for platforms
 /// without native package_info_plus registration (tvOS).
-const String gwynPubspecVersion = '3.1.1+30000177';
+const String gwynPubspecVersion = '3.1.1+30000178';
 
 String gwynResolveDisplayVersion({String? version, String? buildNumber}) {
   final v = (version ?? '').trim();
