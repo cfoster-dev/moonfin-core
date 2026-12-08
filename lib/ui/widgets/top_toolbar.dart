@@ -397,6 +397,12 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
       final useMultiServer = _prefs.get(
         UserPreferences.enableMultiServerLibraries,
       );
+      if (!useMultiServer) {
+        final cached = await _viewsRepo.getCachedUserViews();
+        if (cached != null && cached.isNotEmpty && mounted && !_librariesEqual(_libraries, cached)) {
+          setState(() => _libraries = cached);
+        }
+      }
       final libs = useMultiServer
           ? await GetIt.instance<MultiServerRepository>()
                 .getAggregatedLibraries()

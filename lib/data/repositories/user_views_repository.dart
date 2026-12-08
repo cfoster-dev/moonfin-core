@@ -208,6 +208,14 @@ class UserViewsRepository extends ChangeNotifier {
     return _filterExcludedViews(response, excludes);
   }
 
+  Future<List<AggregatedLibrary>?> getCachedUserViews() async {
+    final persistedVisible = await _readPersistedViewsResponse(key: _visibleCacheKey);
+    if (persistedVisible != null) return _parseUserViews(persistedVisible);
+    final persistedHidden = await _readPersistedViewsResponse(key: _viewsCacheKey);
+    if (persistedHidden != null) return _parseUserViews(persistedHidden);
+    return null;
+  }
+
   Future<List<AggregatedLibrary>> getUserViews() async {
     try {
       final excludes = await _excludesFrom(cachedUserConfiguration());
