@@ -363,4 +363,10 @@ void main() {
     expect(katieNav.map((h) => h.displayName).toList(), ['Channels', 'Movies', 'Series', 'Anime', 'Collections', 'Documentaries', 'Britannia', 'Awen']);
     expect(gwynTopBarIconForLibraryName('Awen'), Icons.nightlight_round);
   });
+
+  test('FIX 2: hub headings canonicalize server view names to locked titles', () {
+    expect(gwynCanonicalHubTitle('Anime Series'), 'Anime');
+    expect(gwynCanonicalHubTitle('Streaming Channels'), 'Channels');
+    expect(gwynCanonicalHubTitle('Movies'), 'Movies');
+  });
 }

@@ -55,7 +55,16 @@ class MediaServerClientFactory {
     required ServerType serverType,
     required String baseUrl,
   }) {
-    final normalizedBaseUrl = normalizeServerBaseUrl(baseUrl);
+    var effectiveBaseUrl = baseUrl;
+    if (GetIt.instance.isRegistered<UserPreferences>()) {
+      final overrideUrl = GetIt.instance<UserPreferences>()
+          .get(UserPreferences.gwynServerAddressOverride)
+          .trim();
+      if (overrideUrl.isNotEmpty) {
+        effectiveBaseUrl = overrideUrl;
+      }
+    }
+    final normalizedBaseUrl = normalizeServerBaseUrl(effectiveBaseUrl);
     // A server whose saved type was corrected needs the other kind of client.
     if (_clients[serverId]?.serverType case final cached?
         when cached != serverType) {

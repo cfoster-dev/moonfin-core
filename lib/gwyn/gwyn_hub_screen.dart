@@ -100,7 +100,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
         if (isKatie != _isKatieProfile) setState(() => _isKatieProfile = isKatie);
       }).catchError((_) {});
     }
-    _hubTitle = widget.libraryName ?? '';
+    _hubTitle = gwynCanonicalHubTitle(widget.libraryName ?? '');
     _loadHub();
   }
 
@@ -110,7 +110,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     if (oldWidget.libraryId != widget.libraryId ||
         oldWidget.userId != widget.userId ||
         oldWidget.serverId != widget.serverId) {
-      _hubTitle = widget.libraryName ?? '';
+      _hubTitle = gwynCanonicalHubTitle(widget.libraryName ?? '');
       _selectedTab = 0;
       _selectedSubTitle = null;
       _selectedSubId = null;
@@ -218,7 +218,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     if (!mounted || gen != _loadGeneration) return;
     if (cached != null && !cached.isEmpty) {
       setState(() {
-        if (cached.title.isNotEmpty) _hubTitle = cached.title;
+        if (cached.title.isNotEmpty) _hubTitle = gwynCanonicalHubTitle(cached.title);
         _topFolders = cached.topFolders;
         _childrenCache
           ..clear()
@@ -234,7 +234,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
         final itemRes = await _client.itemsApi.getItems(ids: [widget.libraryId], limit: 1);
         final itemsList = (itemRes['Items'] as List?) ?? const [];
         if (itemsList.isNotEmpty && itemsList.first is Map) {
-          _hubTitle = (itemsList.first['Name'] ?? '').toString();
+          _hubTitle = gwynCanonicalHubTitle((itemsList.first['Name'] ?? '').toString());
         }
       }
       final sourceLibIds = (widget.libraryIds != null && widget.libraryIds!.isNotEmpty)
@@ -436,7 +436,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = _hubTitle.isEmpty ? 'Gwyn' : _hubTitle;
+    final title = _hubTitle.isEmpty ? 'Gwyn' : gwynCanonicalHubTitle(_hubTitle);
     final tabs = _tabsForHub(title);
     final safeTab = _selectedTab.clamp(0, tabs.length - 1);
 

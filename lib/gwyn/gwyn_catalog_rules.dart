@@ -819,3 +819,10 @@ IconData? gwynTopBarIconForLibraryName(String name) {
     _ => null,
   };
 }
+
+/// FIX 2: Maps any server view name (e.g. "Anime Series") to its locked hub heading.
+String gwynCanonicalHubTitle(String rawName) {
+  final c = gwynClassifyViewRole(rawName);
+  if (c != null) return c.displayName;
+  return rawName;
+}
