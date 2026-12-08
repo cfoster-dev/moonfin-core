@@ -939,7 +939,6 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     for (final item in group.items) {
       final genres = (item.rawData['Genres'] as List?)?.map((e) => e.toString()) ?? const [];
       for (final g in genres) {
-        if (g.toLowerCase() == 'documentary') continue;
         byGenre.putIfAbsent(g, () => []).add(item);
       }
     }

@@ -387,19 +387,36 @@ bool _isGbToken(String s) {
 /// ProductionLocations MUST be present and non-empty, primary location (index 0)
 /// MUST be GB/UK (no non-GB primary location; missing ProductionLocations is EXCLUDED),
 /// and British Documentaries are excluded everywhere in Britannia.
-bool gwynIsStrictGbItem(AggregatedItem item) {
+bool gwynIsStrictGbItem(
+  AggregatedItem item, {
+  bool allowDocumentaries = false,
+}) {
   final lowerName = item.name.toLowerCase();
   if (lowerName.contains('british documentaries')) return false;
-  final genres = (item.rawData['Genres'] as List?)
-          ?.map((e) => e.toString().toLowerCase())
-          .toList() ??
-      const [];
-  if (genres.contains('documentary')) return false;
+  if (!allowDocumentaries) {
+    final genres = (item.rawData['Genres'] as List?)
+            ?.map((e) => e.toString().toLowerCase())
+            .toList() ??
+        const [];
+    if (genres.contains('documentary')) return false;
+  }
 
   final locs = item.rawData['ProductionLocations'];
   if (locs is! List || locs.isEmpty) return false;
   final primary = locs.first.toString();
   return _isGbToken(primary);
+}
+
+String _britanniaCanonicalKey(AggregatedItem item) {
+  final type = (item.type ?? '').toLowerCase();
+  final pids = item.rawData['ProviderIds'];
+  if (pids is Map) {
+    final tmdb = pids['Tmdb']?.toString().trim() ?? '';
+    if (tmdb.isNotEmpty) return '$type:tmdb:$tmdb';
+    final imdb = pids['Imdb']?.toString().trim() ?? '';
+    if (imdb.isNotEmpty) return '$type:imdb:$imdb';
+  }
+  return '$type:id:${item.id}';
 }
 
 List<AggregatedItem> filterByMediaType(List<AggregatedItem> items, String targetType) {
@@ -417,6 +434,15 @@ List<GwynTopicRow> buildBritanniaServiceGroups(
   for (final service in gwynBritanniaServices) {
     final sLower = service.toLowerCase();
     final collected = <AggregatedItem>[];
+    final seenKeys = <String>{};
+
+    void tryAdd(AggregatedItem item) {
+      if (!gwynIsStrictGbItem(item, allowDocumentaries: true)) return;
+      final key = _britanniaCanonicalKey(item);
+      if (seenKeys.add(key)) {
+        collected.add(item);
+      }
+    }
 
     // Match explicit service folders (excluding British Documentaries)
     final matchingFolders = folders.where((f) {
@@ -426,9 +452,7 @@ List<GwynTopicRow> buildBritanniaServiceGroups(
     for (final f in matchingFolders) {
       final kids = loadedChildren[f.id] ?? const [];
       for (final item in kids) {
-        if (gwynIsStrictGbItem(item) && !collected.any((c) => c.id == item.id)) {
-          collected.add(item);
-        }
+        tryAdd(item);
       }
     }
 
@@ -437,7 +461,8 @@ List<GwynTopicRow> buildBritanniaServiceGroups(
       if (f.name.toLowerCase().contains('documentar')) continue;
       final kids = loadedChildren[f.id] ?? const [];
       for (final item in kids) {
-        if (!gwynIsStrictGbItem(item) || collected.any((c) => c.id == item.id)) continue;
+        final key = _britanniaCanonicalKey(item);
+        if (seenKeys.contains(key)) continue;
         final studios = (item.rawData['Studios'] as List?)
                 ?.map((e) => (e is Map ? e['Name'] : e).toString().toLowerCase())
                 .toList() ??
@@ -447,7 +472,7 @@ List<GwynTopicRow> buildBritanniaServiceGroups(
                 .toList() ??
             const [];
         if (studios.any((st) => st.contains(sLower)) || tags.any((tg) => tg.contains(sLower))) {
-          collected.add(item);
+          tryAdd(item);
         }
       }
     }

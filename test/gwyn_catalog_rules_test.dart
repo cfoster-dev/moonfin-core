@@ -383,4 +383,41 @@ void main() {
       'MHz Choice',
     ]);
   });
+
+  test('B1b/Change 1+2: By Service includes strict-GB documentaries and dedupes TMDB/IMDb duplicates', () {
+    final docSeries = AggregatedItem(
+      id: 'j1',
+      serverId: 'srv-1',
+      rawData: {
+        'Id': 'j1',
+        'Name': 'Natural World',
+        'Type': 'Series',
+        'ProductionLocations': ['United Kingdom'],
+        'Genres': ['Documentary'],
+        'ProviderIds': {'Tmdb': '12345'},
+      },
+    );
+    final dupOtherId = AggregatedItem(
+      id: 'j2',
+      serverId: 'srv-1',
+      rawData: {
+        'Id': 'j2',
+        'Name': 'Natural World',
+        'Type': 'Series',
+        'ProductionLocations': ['United Kingdom'],
+        'Genres': ['Documentary'],
+        'ProviderIds': {'Tmdb': '12345'},
+        'Studios': [{'Name': 'BBC Select'}],
+      },
+    );
+    final folder = AggregatedItem(
+      id: 'f1',
+      serverId: 'srv-1',
+      rawData: {'Id': 'f1', 'Name': 'BBC Select', 'Type': 'Folder'},
+    );
+    final rows = buildBritanniaServiceGroups([folder], {'f1': [docSeries, dupOtherId]}, minItems: 1);
+    expect(rows.length, 1);
+    expect(rows.first.items.length, 1);
+    expect(gwynIsStrictGbItem(docSeries), isFalse);
+  });
 }
