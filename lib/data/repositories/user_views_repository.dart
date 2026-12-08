@@ -110,6 +110,8 @@ class UserViewsRepository extends ChangeNotifier {
   }
 
   Future<void> _persistViewsResponse(Map<String, dynamic> response, {String? key}) async {
+    final items = response['Items'];
+    if (items is! List || items.isEmpty) return;
     final k = key ?? _viewsCacheKey;
     final encoded = jsonEncode(response);
     try {
@@ -153,8 +155,13 @@ class UserViewsRepository extends ChangeNotifier {
   Future<List<AggregatedLibrary>> _loadAllViewsWithFallback() async {
     try {
       final res = await _client.userViewsApi.getUserViews(includeHidden: false);
+      final parsed = _parseUserViews(res);
+      if (parsed.isEmpty) {
+        final cached = _hiddenResponseCache ?? await _readPersistedViewsResponse(key: _visibleCacheKey) ?? await _readPersistedViewsResponse();
+        if (cached != null) return _parseUserViews(cached);
+      }
       unawaited(_persistViewsResponse(res));
-      return _parseUserViews(res);
+      return parsed;
     } catch (_) {
       final cached = _hiddenResponseCache ?? await _readPersistedViewsResponse();
       if (cached != null) return _parseUserViews(cached);
@@ -222,8 +229,13 @@ class UserViewsRepository extends ChangeNotifier {
       if (excludes == null) return getAllViews();
       final rawHidden = await _hiddenResponse();
       final filtered = excludes.isEmpty ? rawHidden : _filterExcludedViews(rawHidden, excludes);
+      final parsed = _parseUserViews(filtered);
+      if (parsed.isEmpty) {
+        final fallback = await getCachedUserViews();
+        if (fallback != null && fallback.isNotEmpty) return fallback;
+      }
       await _persistViewsResponse(filtered, key: _visibleCacheKey);
-      return _parseUserViews(filtered);
+      return parsed;
     } catch (_) {
       final persistedVisible = await _readPersistedViewsResponse(key: _visibleCacheKey);
       if (persistedVisible != null) return _parseUserViews(persistedVisible);

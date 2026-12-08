@@ -416,7 +416,7 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
             )
           : libs;
 
-      if (mounted && !_librariesEqual(_libraries, filtered)) {
+      if (filtered.isNotEmpty && mounted && !_librariesEqual(_libraries, filtered)) {
         setState(() => _libraries = filtered);
       }
     } catch (_) {}
