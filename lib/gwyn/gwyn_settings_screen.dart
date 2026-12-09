@@ -137,12 +137,15 @@ class _GwynSettingsScreenState extends State<GwynSettingsScreen> {
               FocusTraversalGroup(
                 child: Row(
                   children: [
-                    const Text(
-                      'Gwyn Settings',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
+                    const Flexible(
+                      child: Text(
+                        'Gwyn Settings',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 16),
@@ -204,14 +207,18 @@ class _GwynSettingsScreenState extends State<GwynSettingsScreen> {
               ),
               const SizedBox(height: 18),
 
-              // Section tabs
+              // Section tabs (single horizontal row so arrowRight/arrowLeft walks all 5)
               FocusTraversalGroup(
-                child: Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    for (var i = 0; i < _sections.length; i++) _buildTabPill(i),
-                  ],
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < _sections.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 10),
+                        _buildTabPill(i),
+                      ],
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
