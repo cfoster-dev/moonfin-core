@@ -956,4 +956,42 @@ void main() {
     final seriesDecades = gwynResolveDecadeGroups(top, children, mediaTypeFilter: 'series');
     expect(seriesDecades.map((g) => '${g.title}:${g.items.length}').toList(), ['2020s:1']);
   });
+
+  test('v190 A-Z audit: badge accuracy, recency, A-Z genres, canonical & cross-row dedupe', () {
+    // Item 2: folder never labeled SERIES
+    final folderItem = AggregatedItem(id: 'f1', serverId: 's', rawData: {'Id': 'f1', 'Name': 'Yoga', 'Type': 'Folder'});
+    final movieItem = AggregatedItem(id: 'm1', serverId: 's', rawData: {'Id': 'm1', 'Name': 'Baraka', 'Type': 'Movie'});
+    expect(gwynTypeBadgeLabel(folderItem), 'TOPIC');
+    expect(gwynTypeBadgeLabel(movieItem), 'MOVIE');
+
+    // Item 17: New sorts by PremiereDate/ProductionYear, not DateCreated
+    final oldImported = AggregatedItem(
+      id: 'old',
+      serverId: 's',
+      rawData: {'Id': 'old', 'Name': 'Eyes Wide Shut', 'Type': 'Movie', 'ProductionYear': 1999, 'DateCreated': '2026-12-08T00:00:00Z'},
+    );
+    final recentItems = List.generate(
+      5,
+      (i) => AggregatedItem(
+        id: 'new_$i',
+        serverId: 's',
+        rawData: {'Id': 'new_$i', 'Name': 'Recent $i', 'Type': 'Movie', 'ProductionYear': 2026},
+      ),
+    );
+    final sortedNew = gwynSortByNew([oldImported, ...recentItems]);
+    expect(sortedNew.any((x) => x.id == 'old'), isFalse);
+    expect(sortedNew.length, 5);
+
+    // Item 6 & 19: Canonical + cross-row dedupe (first row wins)
+    final aot1 = AggregatedItem(id: 'kitsu:1', serverId: 's', rawData: {'Id': 'kitsu:1', 'Name': 'Attack on Titan', 'Type': 'Series', 'ProviderIds': {'Imdb': 'tt2560140'}});
+    final aot2 = AggregatedItem(id: 'mal:1', serverId: 's', rawData: {'Id': 'mal:1', 'Name': 'Attack on Titan', 'Type': 'Series', 'ProviderIds': {'Imdb': 'tt2560140'}});
+    final other = AggregatedItem(id: 's2', serverId: 's', rawData: {'Id': 's2', 'Name': 'Mushishi', 'Type': 'Series'});
+    expect(gwynDedupeItemsCanonical([aot1, aot2, other]).length, 2);
+    final dedupedRows = gwynDedupeRowsAcrossScreen([
+      GwynTopicRow(title: 'Row 1', items: [aot1, other]),
+      GwynTopicRow(title: 'Row 2', items: [aot2]),
+    ]);
+    expect(dedupedRows.length, 1);
+    expect(dedupedRows.first.title, 'Row 1');
+  });
 }

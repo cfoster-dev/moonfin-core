@@ -2034,19 +2034,39 @@ class HomeViewModel extends ChangeNotifier {
               limit: 60,
             );
             final subList = (subRes['Items'] as List?) ?? const [];
-            final subMatch = subList.whereType<Map<String, dynamic>>().where(
+            var subMatch = subList.whereType<Map<String, dynamic>>().where(
               (m) => (m['Name'] ?? '').toString().toLowerCase().contains(spec.subfolderHint!),
             );
+            // Awen/Docs may nest topics 1 level below top folders (e.g. Katie's Topics).
+            if (subMatch.isEmpty) {
+              final nested = <Map<String, dynamic>>[];
+              for (final folder in subList.whereType<Map<String, dynamic>>()) {
+                final ft = (folder['Type'] ?? '').toString().toLowerCase();
+                if (ft == 'folder' || ft == 'collectionfolder' || ft == 'boxset') {
+                  final fid = (folder['Id'] ?? '').toString();
+                  if (fid.isEmpty) continue;
+                  final grand = await _client.itemsApi.getItems(
+                    parentId: fid,
+                    recursive: false,
+                    limit: 60,
+                  );
+                  nested.addAll(((grand['Items'] as List?) ?? const []).whereType<Map<String, dynamic>>());
+                }
+              }
+              subMatch = nested.where(
+                (m) => (m['Name'] ?? '').toString().toLowerCase().contains(spec.subfolderHint!),
+              );
+            }
             if (subMatch.isEmpty) continue;
             parentId = (subMatch.first['Id'] ?? '').toString();
           }
           final res = await _client.itemsApi.getItems(
             parentId: parentId,
-            recursive: spec.subfolderHint == null,
+            recursive: true,
             includeItemTypes: spec.includeItemType != null ? [spec.includeItemType!] : null,
             sortBy: spec.sortBy,
             sortOrder: spec.sortOrder,
-            limit: 20,
+            limit: 30,
             enableTotalRecordCount: false,
           );
           final rawItems = (res['Items'] as List?) ?? const [];
@@ -2057,9 +2077,14 @@ class HomeViewModel extends ChangeNotifier {
                           serverId: _serverId,
                     rawData: m,
                   ))
-              .where((i) => i.id.isNotEmpty)
+              .where((i) {
+                if (i.id.isEmpty) return false;
+                final t = (i.type ?? '').toLowerCase();
+                return t != 'folder' && t != 'collectionfolder' && t != 'boxset';
+              })
               .toList();
-          if (spec.sortBy.startsWith('DateCreated')) {
+          items = gwynDedupeItemsCanonical(items);
+          if (spec.sortBy.startsWith('DateCreated') || spec.sortBy.startsWith('PremiereDate')) {
             items = gwynSortByNew(items);
           } else {
             items = gwynSortByPopularityOrRating(items);

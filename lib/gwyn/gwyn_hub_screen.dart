@@ -69,8 +69,22 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
   GwynTopicRow? _selectedServiceGroup;
   bool _isKatieProfile = false;
   final ScrollController _scrollController = ScrollController();
+  final List<FocusNode> _tabFocusNodes = <FocusNode>[];
   FocusNode? _savedHubFocusNode;
   FocusNode? _savedInteriorFocusNode;
+
+  FocusNode _tabFocusNodeAt(int index) {
+    while (_tabFocusNodes.length <= index) {
+      _tabFocusNodes.add(FocusNode(debugLabel: 'gwyn_hub_tab_${_tabFocusNodes.length}'));
+    }
+    return _tabFocusNodes[index];
+  }
+
+  List<AggregatedItem>? _cachedChildren(String folderId) =>
+      _childrenCache['$folderId:SortName:Ascending:200'] ??
+      _childrenCache['$folderId:SortName:Ascending:80'] ??
+      _childrenCache['$folderId:SortName:Ascending:60'] ??
+      _childrenCache['$folderId:SortName:Ascending:40'];
 
   void _saveFocusForHub() {
     final current = FocusManager.instance.primaryFocus;
@@ -363,31 +377,39 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
         _error = null;
       });
 
-      // Full folder preloads (limit 200) in parallel for Britannia strict-GB, Documentaries sub-topics, & Anime 66-genre artwork tiles.
-      await Future.wait(
-        folders.take(75).map((f) async {
-          try {
-            final kids = await _fetchChildren(f.id, limit: 200, skipCache: true);
-            final fn = f.name.trim().toLowerCase();
-            if (fn == 'genres' ||
-                fn == 'spotlight' ||
-                fn == 'decades' ||
-                fn.contains('by year') ||
-                fn.contains('explore') ||
-                fn.contains('classic') ||
-                fn == 'by service' ||
-                fn == "katie's topics" ||
-                fn == 'general') {
-              final collapsedIds = _collapsedChannelFolderIds[fn] ?? [f.id];
-              await Future.wait(
-                collapsedIds.map((fid) async {
+      // Full folder preloads in bounded batches (concurrency 6) so Spotlight renders
+      // promptly without saturating AIOMetadata, while keeping 200-item depth.
+      final topList = folders.take(75).toList();
+      for (var i = 0; i < topList.length; i += 6) {
+        if (!mounted || gen != _loadGeneration) return;
+        final batch = topList.skip(i).take(6);
+        await Future.wait(
+          batch.map((f) async {
+            try {
+              final kids = await _fetchChildren(f.id, limit: 200, skipCache: true);
+              final fn = f.name.trim().toLowerCase();
+              if (fn == 'genres' ||
+                  fn == 'spotlight' ||
+                  fn == 'decades' ||
+                  fn.contains('by year') ||
+                  fn.contains('explore') ||
+                  fn.contains('classic') ||
+                  fn == 'by service' ||
+                  fn == "katie's topics" ||
+                  fn == 'general') {
+                final collapsedIds = _collapsedChannelFolderIds[fn] ?? [f.id];
+                for (final fid in collapsedIds) {
                   final fKids = fid == f.id
                       ? kids
                       : await _fetchChildren(fid, limit: 200, skipCache: true);
-                  await Future.wait(
-                    fKids.take(80).map((sub) async {
-                      final st = (sub.type ?? '').toLowerCase();
-                      if (st == 'folder' || st == 'collectionfolder' || st == 'boxset') {
+                  final subList = fKids.take(80).where((sub) {
+                    final st = (sub.type ?? '').toLowerCase();
+                    return st == 'folder' || st == 'collectionfolder' || st == 'boxset';
+                  }).toList();
+                  for (var j = 0; j < subList.length; j += 6) {
+                    if (!mounted || gen != _loadGeneration) return;
+                    await Future.wait(
+                      subList.skip(j).take(6).map((sub) async {
                         try {
                           await _fetchChildren(
                             sub.id,
@@ -396,17 +418,18 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                             paginateAll: fn == 'by service',
                           );
                         } catch (_) {}
-                      }
-                    }),
-                  );
-                }),
-              );
+                      }),
+                    );
+                  }
+                }
+              }
+            } catch (_) {
+              // Keep any cached children for this folder on partial failure.
             }
-          } catch (_) {
-            // Keep any cached children for this folder on partial failure.
-          }
-        }),
-      );
+          }),
+        );
+        if (mounted && gen == _loadGeneration) setState(() {});
+      }
       if (!mounted || gen != _loadGeneration) return;
       setState(() {});
       unawaited(_persistHubSnapshot());
@@ -602,7 +625,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     final isCollections = lower.contains('collection');
 
     return ListView(
-      key: PageStorageKey('gwyn_hub_${widget.libraryId}_tab_$safeTab'),
+      key: PageStorageKey('gwyn_hub_${widget.libraryId}'),
       controller: _scrollController,
       padding: const EdgeInsets.fromLTRB(28, 8, 28, 36),
       children: [
@@ -628,8 +651,16 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                       for (int i = 0; i < tabs.length; i++)
                         _GwynHubTabPill(
                           label: tabs[i],
+                          focusNode: _tabFocusNodeAt(i),
+                          autofocus: i == safeTab,
                           selected: safeTab == i,
-                          onPressed: () => setState(() => _selectedTab = i),
+                          onArrowUp: () => NavigationLayout.focusNavbarNotifier.value?.call(),
+                          onPressed: () {
+                            setState(() => _selectedTab = i);
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (mounted) _tabFocusNodeAt(i).requestFocus();
+                            });
+                          },
                         ),
                     ],
                   ),
@@ -772,9 +803,9 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     }
 
     final f = targetFolder.first;
-    final children = _childrenCache['${f.id}:SortName:Ascending:60'] ?? const [];
+    final children = _cachedChildren(f.id) ?? const [];
     if (children.isEmpty) {
-      _fetchChildren(f.id, limit: 60).then((_) {
+      _fetchChildren(f.id, limit: 200).then((_) {
         if (mounted) setState(() {});
       });
       return const Padding(
@@ -1015,83 +1046,37 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
         ),
         const SizedBox(height: 10),
         Wrap(
-          spacing: 12,
-          runSpacing: 12,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             for (final entry in resolved.visible)
-              Builder(
-                builder: (_) {
-                  final kids = loaded[entry.folder.id] ?? const [];
-                  final artUrl = _posterUrl(entry.folder) ??
-                      (kids.isNotEmpty ? _posterUrl(kids.first) : null);
-                  return _GwynFocusableCard(
-                    onTap: () => _selectSubfolder(entry.folder, titleOverride: entry.canonicalName, mergedFolderIds: entry.folders.map((f) => f.id).toList()),
-                    borderRadius: 12,
-                    builder: (focused) => Container(
-                      width: 196,
-                      height: 112,
-                      clipBehavior: Clip.antiAlias,
-                      decoration: BoxDecoration(
-                        color: _panel,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: focused ? _green : const Color(0x6634F5A5),
-                          width: focused ? 3.0 : 1.0,
-                        ),
-                      ),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (artUrl != null)
-                            CachedNetworkImage(
-                              imageUrl: artUrl,
-                              fit: BoxFit.cover,
-                              fadeInDuration: Duration.zero,
-                              placeholder: (_, __) => Container(color: _panel),
-                              errorWidget: (_, __, ___) => Container(color: _panel),
-                            ),
-                          Container(
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Color(0x33141D21), Color(0xDD141D21)],
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  entry.count >= 50 ? '50+ TITLES' : '${entry.count} TITLES',
-                                  style: const TextStyle(
-                                    color: _green,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.8,
-                                  ),
-                                ),
-                                Text(
-                                  entry.canonicalName,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+              _GwynFocusableCard(
+                onTap: () => _selectSubfolder(
+                  entry.folder,
+                  titleOverride: entry.canonicalName,
+                  mergedFolderIds: entry.folders.map((f) => f.id).toList(),
+                ),
+                borderRadius: 20,
+                scaleOnFocus: false,
+                builder: (focused) => Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: focused ? _green.withValues(alpha: 0.25) : _panel,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: focused ? _green : const Color(0x5534F5A5),
+                      width: focused ? 2.0 : 1.0,
                     ),
-                  );
-                },
+                  ),
+                  child: Text(
+                    '${entry.canonicalName} (${entry.count >= 50 ? '50+' : entry.count})',
+                    style: TextStyle(
+                      color: focused ? _green : Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
               ),
           ],
         ),
@@ -1264,11 +1249,19 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
 
     final isCollectionsHub = hubTitle.toLowerCase().contains('collection');
     final isAnimeHub = hubTitle.toLowerCase().contains('anime');
+    final isYearOrDecade = topicName.toLowerCase().contains('by year') ||
+        topicName.toLowerCase().contains('decade');
+    final leafAlpha = gwynDedupeItemsCanonical(
+      alphaItems.where((i) {
+        final t = (i.type ?? '').toLowerCase();
+        return t != 'folder' && t != 'collectionfolder' && t != 'boxset';
+      }),
+    );
     final animeSeries = isAnimeHub
-        ? gwynSortByPopularityOrRating(filterByMediaType(alphaItems, 'series'))
+        ? gwynSortByPopularityOrRating(filterByMediaType(leafAlpha, 'series'))
         : const <AggregatedItem>[];
     final animeMovies = isAnimeHub
-        ? gwynSortByPopularityOrRating(filterByMediaType(alphaItems, 'movie'))
+        ? gwynSortByPopularityOrRating(filterByMediaType(leafAlpha, 'movie'))
         : const <AggregatedItem>[];
     final animeTypeRows = <GwynTopicRow>[
       if (animeSeries.isNotEmpty) GwynTopicRow(title: 'ANIME·SERIES', items: animeSeries),
@@ -1276,24 +1269,70 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     ];
     final collectionBlockRows = isCollectionsHub
         ? gwynPartitionCollectionBlocks(
-            alphaItems,
+            leafAlpha,
             includeKatieBlocks: _isKatieProfile,
           )
         : const <GwynTopicRow>[];
-    final extraRows = [...channelRows, ...animeTypeRows, ...docRes.rows, ...collectionBlockRows];
+    final subTopicTypeRows = <GwynTopicRow>[
+      if (!isCollectionsHub && !isChannel && !docRes.rows.isNotEmpty && serverSubFolders.isNotEmpty)
+        for (final sf in serverSubFolders)
+          if ((subChildrenMap[sf.id] ?? const []).isNotEmpty)
+            GwynTopicRow(
+              title: sf.name,
+              items: gwynDedupeItemsCanonical(subChildrenMap[sf.id]!),
+            ),
+    ];
+    final decadeRows = isYearOrDecade
+        ? gwynResolveDecadeGroups(
+            [AggregatedItem(id: sid, serverId: widget.serverId ?? '', rawData: {'Id': sid, 'Name': topicName, 'Type': 'Folder'})],
+            {sid: alphaItems, ...subChildrenMap},
+          )
+        : const <GwynTopicRow>[];
+    final extraRows = gwynDedupeRowsAcrossScreen([
+      ...channelRows,
+      ...animeTypeRows,
+      ...docRes.rows,
+      ...collectionBlockRows,
+      ...decadeRows,
+      ...subTopicTypeRows,
+    ]);
+    final leafRating = gwynDedupeItemsCanonical(
+      ratingItems.where((i) {
+        final t = (i.type ?? '').toLowerCase();
+        return t != 'folder' && t != 'collectionfolder' && t != 'boxset';
+      }),
+    );
+    final leafPopular = gwynDedupeItemsCanonical(
+      popularItems.where((i) {
+        final t = (i.type ?? '').toLowerCase();
+        return t != 'folder' && t != 'collectionfolder' && t != 'boxset';
+      }),
+    );
+    final leafNew = gwynDedupeItemsCanonical(
+      newItems.where((i) {
+        final t = (i.type ?? '').toLowerCase();
+        return t != 'folder' && t != 'collectionfolder' && t != 'boxset';
+      }),
+    );
     final trending = gwynSortByPopularityOrRating(
-      ratingItems.isNotEmpty ? ratingItems : alphaItems,
+      leafRating.isNotEmpty ? leafRating : leafAlpha,
     ).take(20).toList();
-    final popular = (popularItems.isNotEmpty ? popularItems : gwynSortByPopularityOrRating(alphaItems))
+    final popular = (leafPopular.isNotEmpty ? leafPopular : gwynSortByPopularityOrRating(leafAlpha))
         .take(20)
         .toList();
     final newest = gwynSortByNew(
-      newItems.isNotEmpty ? newItems : alphaItems,
+      leafNew.isNotEmpty ? leafNew : leafAlpha,
     ).take(20).toList();
-    final azAll = [...alphaItems.where((i) {
-      final t = (i.type ?? '').toLowerCase();
-      return t != 'folder' && t != 'collectionfolder' && t != 'boxset';
-    })]..sort((a, b) => a.name.compareTo(b.name));
+    final azAll = [...leafAlpha]..sort((a, b) => a.name.compareTo(b.name));
+    final suppressGenericRows = isCollectionsHub || isChannel || isYearOrDecade;
+    final genericRows = suppressGenericRows
+        ? const <GwynTopicRow>[]
+        : gwynDedupeRowsAcrossScreen([
+            if (trending.isNotEmpty) GwynTopicRow(title: 'Trending', items: trending),
+            if (popular.isNotEmpty) GwynTopicRow(title: 'Popular', items: popular),
+            if (newest.isNotEmpty) GwynTopicRow(title: 'New', items: newest),
+            if (azAll.isNotEmpty) GwynTopicRow(title: 'A–Z', items: azAll),
+          ]);
 
     return ListView(
       key: PageStorageKey('gwyn_sub_${sid}'),
@@ -1329,10 +1368,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
         ),
         const SizedBox(height: 16),
         for (final row in extraRows) _buildPosterRow(row.title, row.items, inAnime: isAnimeHub),
-        _buildPosterRow('Trending', trending, inAnime: isAnimeHub),
-        _buildPosterRow('Popular', popular, inAnime: isAnimeHub),
-        _buildPosterRow('New', newest, inAnime: isAnimeHub),
-        _buildPosterRow('A–Z', azAll, inAnime: isAnimeHub),
+        for (final row in genericRows) _buildPosterRow(row.title, row.items, inAnime: isAnimeHub),
       ],
     );
   }
@@ -1359,11 +1395,14 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
   }
 
   Widget _buildTileGrid(List<AggregatedItem> folders, {required String subtitle}) {
+    final sorted = subtitle.toLowerCase() == 'genres'
+        ? ([...folders]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())))
+        : folders;
     return Wrap(
       spacing: 14,
       runSpacing: 14,
       children: [
-        for (final f in folders)
+        for (final f in sorted)
           _GwynFocusableCard(
             onTap: () => _selectSubfolder(f),
             borderRadius: 12,
@@ -1433,9 +1472,8 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     if (items.isEmpty) return const SizedBox.shrink();
     return _buildPosterRow(
       folder.name,
-      gwynSortByPopularityOrRating(items),
+      gwynDedupeItemsCanonical(gwynSortByPopularityOrRating(items)),
       inAnime: inAnime,
-      onHeaderTap: () => _selectSubfolder(folder),
     );
   }
 
@@ -1487,7 +1525,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
             ),
           ),
         SizedBox(
-          height: 226,
+          height: 256,
           child: ListView.separated(
             clipBehavior: Clip.none,
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -1530,26 +1568,27 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                                 )
                               else
                                 _posterPlaceholder(item.name),
-                              Positioned(
-                                top: 6,
-                                left: 6,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xDD141D21),
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: _green, width: 0.8),
-                                  ),
-                                  child: Text(
-                                    badge,
-                                    style: const TextStyle(
-                                      color: _green,
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w800,
+                              if (badge.isNotEmpty)
+                                Positioned(
+                                  top: 6,
+                                  left: 6,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xDD141D21),
+                                      borderRadius: BorderRadius.circular(4),
+                                      border: Border.all(color: _green, width: 0.8),
+                                    ),
+                                    child: Text(
+                                      badge,
+                                      style: const TextStyle(
+                                        color: _green,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
                             ],
                           ),
                         ),
@@ -1557,7 +1596,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                       const SizedBox(height: 5),
                       Text(
                         item.name,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: focused ? _green : Colors.white,
@@ -1668,11 +1707,17 @@ class _GwynFocusableCardState extends State<_GwynFocusableCard> {
 class _GwynHubTabPill extends StatefulWidget {
   final String label;
   final bool selected;
+  final FocusNode? focusNode;
+  final bool autofocus;
+  final VoidCallback? onArrowUp;
   final VoidCallback onPressed;
 
   const _GwynHubTabPill({
     required this.label,
     required this.selected,
+    this.focusNode,
+    this.autofocus = false,
+    this.onArrowUp,
     required this.onPressed,
   });
 
@@ -1696,8 +1741,14 @@ class _GwynHubTabPillState extends State<_GwynHubTabPill> {
         : Border.all(color: widget.selected ? _green : const Color(0x5534F5A5), width: 1.2);
 
     return Focus(
+      focusNode: widget.focusNode,
+      autofocus: widget.autofocus,
       onFocusChange: (f) => setState(() => _focused = f),
       onKeyEvent: (_, event) {
+        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowUp) {
+          widget.onArrowUp?.call();
+          return KeyEventResult.handled;
+        }
         if (event is KeyDownEvent && event.logicalKey.isSelectKey) {
           widget.onPressed();
           return KeyEventResult.handled;

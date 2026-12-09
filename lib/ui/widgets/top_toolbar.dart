@@ -1421,7 +1421,11 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
               cursor: SystemMouseCursors.click,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => context.popOrHome(),
+                onTap: () {
+                  if (!InlineBackInterceptor.handleBack()) {
+                    context.popOrHome();
+                  }
+                },
                 child: PlatformDetection.isTV
                     ? Container(
                         width: 40,

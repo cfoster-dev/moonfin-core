@@ -309,10 +309,58 @@ List<AggregatedItem> filterBrowseMinItems(
 /// Returns ANIME·MOVIE / ANIME·SERIES / MOVIE / SERIES badge text for an item.
 String gwynTypeBadgeLabel(AggregatedItem item, {bool inAnimeHub = false}) {
   final t = (item.type ?? '').toLowerCase();
-  if (inAnimeHub) {
-    return t == 'movie' ? 'ANIME·MOVIE' : 'ANIME·SERIES';
+  if (t == 'folder' || t == 'collectionfolder' || t == 'boxset') {
+    return 'TOPIC';
   }
-  return t == 'movie' ? 'MOVIE' : 'SERIES';
+  if (inAnimeHub) {
+    if (t == 'movie') return 'ANIME·MOVIE';
+    if (t == 'series' || t == 'episode') return 'ANIME·SERIES';
+    return '';
+  }
+  if (t == 'movie') return 'MOVIE';
+  if (t == 'series') return 'SERIES';
+  if (t == 'episode') return 'EPISODE';
+  return '';
+}
+
+/// Canonical identity key for deduping merged catalogs (IMDb/TMDB/AniList or normalized title+type).
+String gwynCanonicalItemKey(AggregatedItem item) {
+  final pids = item.rawData['ProviderIds'];
+  if (pids is Map) {
+    final imdb = (pids['Imdb'] ?? pids['imdb'])?.toString().trim();
+    if (imdb != null && imdb.isNotEmpty) return 'imdb:$imdb';
+    final tmdb = (pids['Tmdb'] ?? pids['tmdb'])?.toString().trim();
+    if (tmdb != null && tmdb.isNotEmpty) return 'tmdb:${(item.type ?? '').toLowerCase()}:$tmdb';
+  }
+  final normName = item.name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '');
+  final t = (item.type ?? '').toLowerCase();
+  if (normName.isNotEmpty) return 'title:$t:$normName';
+  return 'id:${item.id}';
+}
+
+List<AggregatedItem> gwynDedupeItemsCanonical(Iterable<AggregatedItem> items) {
+  final seen = <String>{};
+  return [
+    for (final item in items)
+      if (seen.add(gwynCanonicalItemKey(item))) item,
+  ];
+}
+
+List<GwynTopicRow> gwynDedupeRowsAcrossScreen(List<GwynTopicRow> rows) {
+  final seen = <String>{};
+  final out = <GwynTopicRow>[];
+  for (final row in rows) {
+    final unique = <AggregatedItem>[];
+    for (final item in row.items) {
+      if (seen.add(gwynCanonicalItemKey(item))) {
+        unique.add(item);
+      }
+    }
+    if (unique.isNotEmpty) {
+      out.add(GwynTopicRow(title: row.title, items: unique));
+    }
+  }
+  return out;
 }
 
 double _numMeta(AggregatedItem item, String key) {
@@ -323,9 +371,14 @@ double _numMeta(AggregatedItem item, String key) {
 }
 
 DateTime _dateMeta(AggregatedItem item) {
-  final dc = item.rawData['DateCreated']?.toString();
   final pd = item.rawData['PremiereDate']?.toString();
-  final dt = DateTime.tryParse(dc ?? '') ?? DateTime.tryParse(pd ?? '');
+  final py = item.rawData['ProductionYear'];
+  final dt = DateTime.tryParse(pd ?? '');
+  if (dt != null) return dt;
+  if (py is num && py > 1800) return DateTime(py.toInt(), 1, 1);
+  final dc = item.rawData['DateCreated']?.toString();
+  return DateTime.tryParse(dc ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
+}
   if (dt != null) return dt;
   final y = item.rawData['ProductionYear'];
   if (y is int && y > 1900) return DateTime(y);
@@ -349,13 +402,15 @@ List<AggregatedItem> gwynSortByPopularityOrRating(List<AggregatedItem> items) {
 
 /// B1/C3: Real New ranking (DateCreated / PremiereDate desc -> Name).
 List<AggregatedItem> gwynSortByNew(List<AggregatedItem> items) {
-  final copy = [...items];
-  copy.sort((a, b) {
+  final minRecentYear = DateTime.now().year - 2;
+  final recent = items.where((i) => _dateMeta(i).year >= minRecentYear).toList();
+  final pool = recent.length >= 5 ? recent : [...items];
+  pool.sort((a, b) {
     final dCmp = _dateMeta(b).compareTo(_dateMeta(a));
     if (dCmp != 0) return dCmp;
     return a.name.compareTo(b.name);
   });
-  return copy;
+  return pool;
 }
 
 /// C4: Exact locked 9 British services for Britannia By Service grouping (>=5, provider GB origin).
@@ -543,6 +598,8 @@ String gwynCanonicalAnimeGenreName(String rawName) {
     }
   }
 
+  visible.sort((a, b) => a.canonicalName.toLowerCase().compareTo(b.canonicalName.toLowerCase()));
+
   final serverFoldersWithoutTile = folders
       .map((f) => f.name)
       .where((name) => !tileLower.contains(gwynCanonicalAnimeGenreName(name).toLowerCase()))
@@ -705,7 +762,7 @@ List<GwynHomeRowSpec> gwynHomeRowSpecsForProfile({required bool isKatie}) {
         title: 'New Movies',
         libraryHint: 'movies',
         includeItemType: 'Movie',
-        sortBy: 'DateCreated,PremiereDate',
+        sortBy: 'PremiereDate,ProductionYear',
         sortOrder: 'Descending',
       ),
       GwynHomeRowSpec(
@@ -713,7 +770,7 @@ List<GwynHomeRowSpec> gwynHomeRowSpecsForProfile({required bool isKatie}) {
         title: 'New Series',
         libraryHint: 'series',
         includeItemType: 'Series',
-        sortBy: 'DateCreated,PremiereDate',
+        sortBy: 'PremiereDate,ProductionYear',
         sortOrder: 'Descending',
       ),
     ];

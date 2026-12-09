@@ -17744,8 +17744,8 @@ class _ExpandableBiographyState extends State<ExpandableBiography> {
                 .get(UserPreferences.desktopUiScale)
                 .scaleFactor >=
             1.2)
-        ? 2
-        : 4;
+        ? 4
+        : 6;
     final tp = TextPainter(
       text: TextSpan(text: widget.text, style: style),
       maxLines: limit,
@@ -17889,7 +17889,7 @@ class _ExpandableBiographyState extends State<ExpandableBiography> {
               curve: Curves.easeOut,
               child: Container(
                 constraints: (canToggle && _expanded)
-                    ? const BoxConstraints(maxHeight: 220.0)
+                    ? const BoxConstraints(maxHeight: 480.0)
                     : const BoxConstraints(),
                 padding: canToggle ? const EdgeInsets.all(12) : EdgeInsets.zero,
                 decoration: canToggle

@@ -2561,6 +2561,7 @@ class _ContentRowsState extends State<_ContentRows>
   /// focused item's details: while any row shows them there. It only shows
   /// while such a row has focus.
   bool _showHomeRowDetails() {
+    if (PlatformDetection.isTV) return false;
     final rows = widget.viewModel.rows;
     if (rows.isEmpty) {
       return HomeRowLook.forAll(widget.prefs.homeRowsSettings).details ==
@@ -2575,6 +2576,7 @@ class _ContentRowsState extends State<_ContentRows>
   /// Whether [rowIndex] shows its focused item's details in the top band.
   /// With no rows yet, All rows decides.
   bool _rowShowsBand(int? rowIndex) {
+    if (PlatformDetection.isTV) return false;
     final rows = widget.viewModel.rows;
     if (rowIndex == null || rowIndex >= rows.length) {
       return _showHomeRowDetails();
