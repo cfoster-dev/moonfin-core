@@ -1256,7 +1256,7 @@ class UserPreferences extends ChangeNotifier {
     _store.set(
       scoped(homeRows),
       HomeRowsSettings.fromLegacy(_legacyHomeRowValues(scope))
-          .withLegacyStyle(HomeRowsStyle.v1)
+          .withLegacyStyle(HomeRowsStyle.v1, overlay: false)
           .withAll(details: false)
           .encode(),
     );
