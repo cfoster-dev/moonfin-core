@@ -379,11 +379,6 @@ DateTime _dateMeta(AggregatedItem item) {
   final dc = item.rawData['DateCreated']?.toString();
   return DateTime.tryParse(dc ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
 }
-  if (dt != null) return dt;
-  final y = item.rawData['ProductionYear'];
-  if (y is int && y > 1900) return DateTime(y);
-  return DateTime(1900);
-}
 
 /// B1/C3: Real popularity/rating ranking (CommunityRating desc -> CriticRating desc -> Year desc -> Name).
 List<AggregatedItem> gwynSortByPopularityOrRating(List<AggregatedItem> items) {
