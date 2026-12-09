@@ -1224,7 +1224,7 @@ class UserPreferences extends ChangeNotifier {
     }
   }
 
-  static const _gwynMigratedKeyPrefix = 'gwyn_prefs_migrated_v4';
+  static const _gwynMigratedKeyPrefix = 'gwyn_prefs_migrated_v5';
 
   /// B4/B5: Migrates existing profiles to Gwyn defaults (Folder View off,
   /// grouping on, Collections rows off, focus color = Gwyn accent, seeded Home).
@@ -1610,7 +1610,7 @@ class UserPreferences extends ChangeNotifier {
     if (mediaBarModeValues.contains(normalized)) {
       return normalized;
     }
-    return mediaBarModeMoonfin;
+    return mediaBarModeOff;
   }
 
   /// The effect a synced or stored value stands for, or null when this client doesn't know
@@ -3783,9 +3783,7 @@ class UserPreferences extends ChangeNotifier {
 
   static final mediaBarMode = Preference(
     key: 'mediaBarMode',
-    defaultValue: PlatformDetection.useMobileUi
-        ? mediaBarModeGallery
-        : mediaBarModeMoonfin,
+    defaultValue: mediaBarModeOff,
   );
 
   static final mediaBarContentType = Preference(

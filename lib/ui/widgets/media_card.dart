@@ -813,14 +813,17 @@ class _CardImage extends StatelessWidget {
     final showBorder = !suppressFocusBorder && (focused || hovered);
     final borderColor =
         focusColor ??
-        (GlassFocusHalo.appleStyleActive
-            ? Colors.white
-            : Theme.of(context).colorScheme.primary);
+        (PlatformDetection.isTV
+            ? const Color(0xFF34F5A5)
+            : (GlassFocusHalo.appleStyleActive
+                ? Colors.white
+                : Theme.of(context).colorScheme.primary));
     final borders = ThemeRegistry.active.borders;
     final showGlow =
         showBorder &&
-        borders.focusGlow.isNotEmpty &&
-        (!suppressFocusGlow || AppColorScheme.cardFocusGlow);
+        (PlatformDetection.isTV ||
+            (borders.focusGlow.isNotEmpty &&
+                (!suppressFocusGlow || AppColorScheme.cardFocusGlow)));
     final seerrStyle = SeerrMediaStatus.hasDot(seerrStatus)
         ? seerrBadgeStyle()
         : null;
@@ -848,7 +851,20 @@ class _CardImage extends StatelessWidget {
                         ? AppRadius.circular(radius + _focusRingInset)
                         : borders.cardRadius +
                               AppRadius.circular(_focusRingInset),
-                    boxShadow: borders.focusGlow,
+                    boxShadow: PlatformDetection.isTV
+                        ? [
+                            BoxShadow(
+                              color: borderColor.withValues(alpha: 0.55),
+                              blurRadius: 14,
+                              spreadRadius: 2,
+                            ),
+                            const BoxShadow(
+                              color: Color(0xCC000000),
+                              blurRadius: 4,
+                              spreadRadius: 1,
+                            ),
+                          ]
+                        : borders.focusGlow,
                   ),
                 ),
               ),
@@ -1064,7 +1080,10 @@ class _CardImage extends StatelessWidget {
                         color: borderColor,
                         // Cards never draw thinner than the 3 px ring they
                         // always had.
-                        width: math.max(3.0, borders.focusBorder.width),
+                        width: math.max(
+                          PlatformDetection.isTV ? 3.5 : 3.0,
+                          borders.focusBorder.width,
+                        ),
                       ),
                     ),
                   ),

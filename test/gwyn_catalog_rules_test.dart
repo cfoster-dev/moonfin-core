@@ -630,7 +630,7 @@ void main() {
 
       final router = GoRouter(
         routes: [
-          GoRoute(path: '/', builder: (_, __) => const Scaffold(body: TopToolbar(activeRoute: '/'))),
+          GoRoute(path: '/', builder: (_, __) => const Scaffold(backgroundColor: Colors.white, body: TopToolbar(activeRoute: '/'))),
         ],
       );
       await tester.pumpWidget(
@@ -646,6 +646,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(overflowErrors, isEmpty, reason: 'Zero RenderFlex overflow expected for ');
+
+      // B3: TopToolbar keeps opaque #141D21 surfaces even over a white backdrop.
+      final opaquePills = find.descendant(
+        of: find.byType(TopToolbar),
+        matching: find.byWidgetPredicate(
+          (w) => w is Container && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).color == const Color(0xFF141D21),
+        ),
+      );
+      expect(opaquePills, findsWidgets);
 
       final scrollFinder = find.descendant(
         of: find.byType(TopToolbar),
@@ -900,5 +909,51 @@ void main() {
       expect(find.text(expectedKey), findsOneWidget);
     }
     expect(find.byKey(const ValueKey('gwyn_settings_switch_profile')), findsOneWidget);
+  });
+
+  test('B4/B8: mediaBarMode defaults off and profile home rows match locked order', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = PreferenceStore();
+    await store.init();
+    final prefs = UserPreferences(store);
+    expect(prefs.get(UserPreferences.mediaBarMode), UserPreferences.mediaBarModeOff);
+
+    final chris = gwynHomeRowSpecsForProfile(isKatie: false).map((s) => s.title).toList();
+    expect(chris, ['Trending Movies', 'Trending Series', 'New Movies', 'New Series']);
+
+    final katie = gwynHomeRowSpecsForProfile(isKatie: true).map((s) => s.title).toList();
+    expect(katie, [
+      'Trending Movies',
+      'Trending Series',
+      'British Series',
+      'British Movies',
+      'Gaia',
+      'Spirituality',
+      'Paranormal',
+      'True Crime',
+      'Hidden History',
+      'Ancient Civilizations',
+      'UFOs & Aliens',
+    ]);
+  });
+
+  test('B5: gwynResolveDecadeGroups produces type-pure decade buckets with real counts', () {
+    final top = [
+      AggregatedItem(id: 'f_year', serverId: 's', rawData: {'Id': 'f_year', 'Name': 'Movies by Year', 'Type': 'Folder'}),
+      AggregatedItem(id: 'f_90s', serverId: 's', rawData: {'Id': 'f_90s', 'Name': '90s Classics', 'Type': 'Folder'}),
+    ];
+    final children = <String, List<AggregatedItem>>{
+      'f_year': [
+        AggregatedItem(id: 'm2024', serverId: 's', rawData: {'Id': 'm2024', 'Name': 'New Film', 'Type': 'Movie', 'ProductionYear': 2024}),
+        AggregatedItem(id: 's2024', serverId: 's', rawData: {'Id': 's2024', 'Name': 'New Show', 'Type': 'Series', 'ProductionYear': 2024}),
+      ],
+      'f_90s': [
+        AggregatedItem(id: 'm1994', serverId: 's', rawData: {'Id': 'm1994', 'Name': '90s Film', 'Type': 'Movie', 'ProductionYear': 1994}),
+      ],
+    };
+    final movieDecades = gwynResolveDecadeGroups(top, children, mediaTypeFilter: 'movie');
+    expect(movieDecades.map((g) => '${g.title}:${g.items.length}').toList(), ['2020s:1', '1990s:1']);
+    final seriesDecades = gwynResolveDecadeGroups(top, children, mediaTypeFilter: 'series');
+    expect(seriesDecades.map((g) => '${g.title}:${g.items.length}').toList(), ['2020s:1']);
   });
 }

@@ -68,6 +68,8 @@ const _kToolbarHeightMobile = 60.0;
 const _kOverscanH = 48.0;
 const _kOverscanV = 27.0;
 const _kNavbarBackdrop = Color(0x1AFFFFFF);
+const _kGwynOpaqueSurface = Color(0xFF141D21);
+const _kGwynOpaqueBorder = Color(0x4434F5A5);
 const _kAvatarSize = 40.0;
 const _kPillRadius = 36.0;
 const _kButtonSpacing = 12.0;
@@ -335,7 +337,12 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
   Color _solidSurfaceColor() =>
       _overlayColor().withValues(alpha: _overlayOpacity());
 
-  Color _toolbarSurfaceColor() => AppColorScheme.navFill(_solidSurfaceColor());
+  Color _toolbarSurfaceColor() {
+    if (PlatformDetection.isTV && _style == TopNavbarStyle.classic) {
+      return _kGwynOpaqueSurface;
+    }
+    return AppColorScheme.navFill(_solidSurfaceColor());
+  }
 
   void _onPrefsChanged() {
     if (!mounted) return;
@@ -1415,23 +1422,41 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => context.popOrHome(),
-                child: onNavGlass(
-                  radius: 20,
-                  fallback: _solidSurfaceColor(),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: _toolbarSurfaceColor(),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.arrow_back,
-                      size: 20,
-                      color: Colors.white.withValues(alpha: 0.9),
-                    ),
-                  ),
-                ),
+                child: PlatformDetection.isTV
+                    ? Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: _kGwynOpaqueSurface,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: _kGwynOpaqueBorder,
+                            width: 1.0,
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.arrow_back,
+                          size: 20,
+                          color: Colors.white.withValues(alpha: 0.9),
+                        ),
+                      )
+                    : onNavGlass(
+                        radius: 20,
+                        fallback: _solidSurfaceColor(),
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: _toolbarSurfaceColor(),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.arrow_back,
+                            size: 20,
+                            color: Colors.white.withValues(alpha: 0.9),
+                          ),
+                        ),
+                      ),
               ),
             ),
           ],
@@ -1497,9 +1522,9 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
         : '?';
     final isMobile = PlatformDetection.useMobileUi;
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: _kNavbarBackdrop,
+        color: PlatformDetection.isTV ? _kGwynOpaqueSurface : _kNavbarBackdrop,
       ),
       alignment: Alignment.center,
       child: Text(
@@ -1907,6 +1932,33 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
 
   Widget _wrapPill({required bool edgeGlow, required Widget child}) {
     if (_style != TopNavbarStyle.classic) return child;
+    // Gwyn B3: On TV, keep the classic bar pill fixed opaque #141D21 so light
+    // backdrop artwork never washes out or whites out the bar.
+    if (PlatformDetection.isTV) {
+      return ClipRRect(
+        borderRadius: AppRadius.circular(_kPillRadius),
+        child: Container(
+          padding: EdgeInsets.zero,
+          decoration: BoxDecoration(
+            color: _kGwynOpaqueSurface,
+            borderRadius: AppRadius.circular(_kPillRadius),
+            border: Border.all(
+              color: edgeGlow ? AppColorScheme.accent : _kGwynOpaqueBorder,
+              width: 1.0,
+            ),
+            boxShadow: edgeGlow
+                ? [
+                    BoxShadow(
+                      color: AppColorScheme.accent.withAlpha(0x33),
+                      blurRadius: 6,
+                    ),
+                  ]
+                : null,
+          ),
+          child: child,
+        ),
+      );
+    }
     if (AppColorScheme.isGlass) {
       return GlassSurface(
         cornerRadius: _kPillRadius,

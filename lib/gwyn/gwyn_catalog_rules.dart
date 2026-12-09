@@ -842,3 +842,104 @@ String gwynCanonicalHubTitle(String rawName) {
   if (c != null) return c.displayName;
   return rawName;
 }
+
+/// B5: Maps a release year (or folder name) to a canonical decade label.
+String? gwynDecadeBucketForYear(int? year) {
+  if (year == null || year < 1900 || year > 2099) return null;
+  if (year >= 2020) return '2020s';
+  if (year >= 2010) return '2010s';
+  if (year >= 2000) return '2000s';
+  if (year >= 1990) return '1990s';
+  if (year >= 1980) return '1980s';
+  return '1970s & Earlier';
+}
+
+String? _decadeBucketForFolderName(String name) {
+  final lower = name.toLowerCase();
+  if (lower.contains('2020')) return '2020s';
+  if (lower.contains('2010')) return '2010s';
+  if (lower.contains('2000')) return '2000s';
+  if (lower.contains('1990') || lower.contains('90s')) return '1990s';
+  if (lower.contains('1980') || lower.contains('80s')) return '1980s';
+  if (lower.contains('1970') || lower.contains('70s') || lower.contains('before 1980')) {
+    return '1970s & Earlier';
+  }
+  if (lower.contains('cult classic') || lower == 'classic movies') {
+    return 'Cult Classics';
+  }
+  final yearMatch = RegExp(r'\b(19\d\d|20[0-2]\d)\b').firstMatch(lower);
+  if (yearMatch != null) {
+    return gwynDecadeBucketForYear(int.tryParse(yearMatch.group(1)!));
+  }
+  return null;
+}
+
+int? _itemProductionYear(AggregatedItem item) {
+  final py = item.rawData['ProductionYear'];
+  if (py is int) return py;
+  if (py is num) return py.toInt();
+  final pd = (item.rawData['PremiereDate'] ?? '').toString();
+  if (pd.length >= 4) return int.tryParse(pd.substring(0, 4));
+  return null;
+}
+
+/// B5: Resolves type-pure Decade groups from decade/year/classics folders and
+/// loaded items' ProductionYear / PremiereDate so Movies, Series, and Anime
+/// Decades tabs always render real counts and type-pure interiors.
+List<GwynTopicRow> gwynResolveDecadeGroups(
+  List<AggregatedItem> topFolders,
+  Map<String, List<AggregatedItem>> childrenByFolderId, {
+  String? mediaTypeFilter,
+}) {
+  const order = <String>[
+    '2020s',
+    '2010s',
+    '2000s',
+    '1990s',
+    '1980s',
+    '1970s & Earlier',
+    'Cult Classics',
+  ];
+  final buckets = <String, List<AggregatedItem>>{};
+  final seenByBucket = <String, Set<String>>{};
+
+  void addItem(String bucket, AggregatedItem item) {
+    final t = (item.type ?? '').toLowerCase();
+    if (t == 'folder' || t == 'collectionfolder' || t == 'boxset') return;
+    if (mediaTypeFilter != null) {
+      if (filterByMediaType([item], mediaTypeFilter).isEmpty) return;
+    }
+    final seen = seenByBucket.putIfAbsent(bucket, () => <String>{});
+    if (seen.add(item.id)) {
+      buckets.putIfAbsent(bucket, () => <AggregatedItem>[]).add(item);
+    }
+  }
+
+  for (final top in topFolders) {
+    final topBucket = _decadeBucketForFolderName(top.name);
+    final kids = childrenByFolderId[top.id] ?? const <AggregatedItem>[];
+    for (final k in kids) {
+      final kt = (k.type ?? '').toLowerCase();
+      if (kt == 'folder' || kt == 'collectionfolder' || kt == 'boxset') {
+        final subBucket = _decadeBucketForFolderName(k.name) ?? topBucket;
+        final subKids = childrenByFolderId[k.id] ?? const <AggregatedItem>[];
+        for (final sk in subKids) {
+          final bucket = subBucket ?? gwynDecadeBucketForYear(_itemProductionYear(sk));
+          if (bucket != null) addItem(bucket, sk);
+        }
+      } else {
+        final bucket = topBucket ?? gwynDecadeBucketForYear(_itemProductionYear(k));
+        if (bucket != null) addItem(bucket, k);
+      }
+    }
+  }
+
+  return [
+    for (final label in order)
+      if ((buckets[label] ?? const <AggregatedItem>[]).isNotEmpty)
+        GwynTopicRow(
+          title: label,
+          items: gwynSortByPopularityOrRating(buckets[label]!),
+        ),
+  ];
+}

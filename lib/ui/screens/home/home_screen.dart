@@ -1275,6 +1275,9 @@ class _ContentRowsState extends State<_ContentRows>
   }
 
   bool _isMediaBarEnabledByMode() {
+    // Gwyn B4: Both Chris and Katie use the rows-only Home layout on TV;
+    // never replace or precede rows with a full-screen preview home.
+    if (PlatformDetection.isTV) return false;
     final mode = widget.prefs.get(UserPreferences.mediaBarMode);
     return UserPreferences.isMediaBarModeEnabled(mode);
   }
