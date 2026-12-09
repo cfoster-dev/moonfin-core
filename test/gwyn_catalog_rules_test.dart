@@ -199,9 +199,9 @@ void main() {
 
   test('B1: Channel Top 10 ranks by rating, not alphabetically; New ranks by DateCreated desc', () {
     final items = [
-      _item('1', 'Alpha Movie', type: 'Movie', raw: {'CommunityRating': 6.1, 'DateCreated': '2020-01-01T00:00:00Z'}),
+      _item('1', 'Alpha Movie', type: 'Movie', raw: {'CommunityRating': 6.1, 'DateCreated': '2024-01-01T00:00:00Z'}),
       _item('2', 'Zebra Movie', type: 'Movie', raw: {'CommunityRating': 9.4, 'DateCreated': '2025-05-01T00:00:00Z'}),
-      _item('3', 'Beta Movie', type: 'Movie', raw: {'CommunityRating': 8.2, 'DateCreated': '2023-03-01T00:00:00Z'}),
+      _item('3', 'Beta Movie', type: 'Movie', raw: {'CommunityRating': 8.2, 'DateCreated': '2025-03-01T00:00:00Z'}),
     ];
     final rows = buildChannelTop10Rows(items);
     expect(rows.first.title, 'Top 10 Movies');
