@@ -818,10 +818,12 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     if (tab == 'Genres' || tab == 'Browse') {
       return _buildTileGrid(filtered, subtitle: tab);
     }
+    final seenRowKeys = <String>{};
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final sub in filtered.take(12)) _buildFolderPreviewRow(sub),
+        for (final sub in filtered.take(12))
+          _buildFolderPreviewRow(sub, seenRowKeys: seenRowKeys),
       ],
     );
   }
@@ -971,13 +973,14 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     final nonDocFolders = britFolders
         .where((f) => !f.name.toLowerCase().contains('documentar'))
         .toList();
+    final seenRowKeys = <String>{};
     if (tab == 'Series' || tab == 'Movies') {
       final target = tab == 'Series' ? 'series' : 'movie';
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (final sec in nonDocFolders)
-            _buildFolderPreviewRow(sec, typeFilter: target, strictGb: true),
+            _buildFolderPreviewRow(sec, typeFilter: target, strictGb: true, seenRowKeys: seenRowKeys),
         ],
       );
     }
@@ -987,7 +990,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final g in serviceGroups) _buildPosterRow(g.title, g.items),
-        for (final sec in nonDocFolders) _buildFolderPreviewRow(sec, strictGb: true),
+        for (final sec in nonDocFolders) _buildFolderPreviewRow(sec, strictGb: true, seenRowKeys: seenRowKeys),
       ],
     );
   }
@@ -1454,11 +1457,11 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     bool inAnime = false,
     String? typeFilter,
     bool strictGb = false,
+    Set<String>? seenRowKeys,
   }) {
-    var items = _childrenCache['${folder.id}:SortName:Ascending:200'] ??
-        _childrenCache['${folder.id}:SortName:Ascending:40'];
+    var items = _cachedChildren(folder.id);
     if (items == null) {
-      _fetchChildren(folder.id, limit: 40).then((_) {
+      _fetchChildren(folder.id, limit: 200).then((_) {
         if (mounted) setState(() {});
       });
       return const SizedBox.shrink();
@@ -1469,10 +1472,17 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     if (typeFilter != null) {
       items = filterByMediaType(items, typeFilter);
     }
+    items = gwynDedupeItemsCanonical(items);
+    if (seenRowKeys != null) {
+      items = [
+        for (final item in items)
+          if (seenRowKeys.add(gwynCanonicalItemKey(item))) item,
+      ];
+    }
     if (items.isEmpty) return const SizedBox.shrink();
     return _buildPosterRow(
       folder.name,
-      gwynDedupeItemsCanonical(gwynSortByPopularityOrRating(items)),
+      gwynSortByPopularityOrRating(items),
       inAnime: inAnime,
     );
   }
