@@ -1224,7 +1224,7 @@ class UserPreferences extends ChangeNotifier {
     }
   }
 
-  static const _gwynMigratedKeyPrefix = 'gwyn_prefs_migrated_v5';
+  static const _gwynMigratedKeyPrefix = 'gwyn_prefs_migrated_v6';
 
   /// B4/B5: Migrates existing profiles to Gwyn defaults (Folder View off,
   /// grouping on, Collections rows off, focus color = Gwyn accent, seeded Home).
@@ -1251,6 +1251,12 @@ class UserPreferences extends ChangeNotifier {
     _store.set(scoped(displayCollectionsRows), false);
     _store.set(scoped(visualTheme), VisualThemeId.moonfin);
     _store.set(scoped(mediaBarMode), mediaBarModeOff);
+    _store.set(scoped(homeRowsStyle), HomeRowsStyle.v1);
+    _store.set(scoped(fullScreenRows), false);
+    _store.set(
+      scoped(homeRows),
+      const HomeRowsSettings(allType: HomeRowKind.classic, allDetails: HomeRowDetails.none).encode(),
+    );
     _store.set(scoped(detailScreenStyle), DetailScreenStyle.modern);
     _store.set(scoped(mergeContinueWatchingNextUp), false);
     _store.set(scoped(showLibrariesIndividually), true);
@@ -1739,9 +1745,7 @@ class UserPreferences extends ChangeNotifier {
 
   static final homeRowsStyle = EnumPreference(
     key: 'pref_home_rows_style',
-    defaultValue: PlatformDetection.useMobileUi
-        ? HomeRowsStyle.v1
-        : (PlatformDetection.isTV ? HomeRowsStyle.carousel : HomeRowsStyle.v2),
+    defaultValue: HomeRowsStyle.v1,
     values: HomeRowsStyle.values,
   );
 

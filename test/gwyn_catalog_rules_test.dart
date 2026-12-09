@@ -917,6 +917,7 @@ void main() {
     await store.init();
     final prefs = UserPreferences(store);
     expect(prefs.get(UserPreferences.mediaBarMode), UserPreferences.mediaBarModeOff);
+    expect(prefs.get(UserPreferences.homeRowsStyle), HomeRowsStyle.v1);
 
     final chris = gwynHomeRowSpecsForProfile(isKatie: false).map((s) => s.title).toList();
     expect(chris, ['Trending Movies', 'Trending Series', 'New Movies', 'New Series']);
