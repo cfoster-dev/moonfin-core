@@ -398,8 +398,7 @@ List<AggregatedItem> gwynSortByPopularityOrRating(List<AggregatedItem> items) {
 /// B1/C3: Real New ranking (DateCreated / PremiereDate desc -> Name).
 List<AggregatedItem> gwynSortByNew(List<AggregatedItem> items) {
   final minRecentYear = DateTime.now().year - 2;
-  final recent = items.where((i) => _dateMeta(i).year >= minRecentYear).toList();
-  final pool = recent.length >= 5 ? recent : [...items];
+  final pool = items.where((i) => _dateMeta(i).year >= minRecentYear).toList();
   pool.sort((a, b) {
     final dCmp = _dateMeta(b).compareTo(_dateMeta(a));
     if (dCmp != 0) return dCmp;

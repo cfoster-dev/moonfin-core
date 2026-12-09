@@ -1032,8 +1032,8 @@ void main() {
       return total;
     }
 
-    // Center zone on tvOS simulator (1054.0 viewport - 134.8 left - 262.5 right - 8 gaps = 648.7)
-    const centerZoneWidth = 648.7;
+    // Center zone at 1920px TV layout (V187_FIT_MEASURE: centerZone=1018.5)
+    const centerZoneWidth = 1018.5;
     final preFixWidth = measureLabels(13.0, 24.0, 5.0, 3.0);
     final postFixWidth = measureLabels(shippedFont, 18.0, 3.5, 2.0);
     expect(preFixWidth, greaterThan(centerZoneWidth));

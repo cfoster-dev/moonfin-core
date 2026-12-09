@@ -59,6 +59,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
   bool _loading = true;
   bool _preloading = false;
   bool _preloadTimedOut = false;
+  Timer? _preloadTimeoutTimer;
   static const Duration _kTabLoadTimeout = Duration(seconds: 12);
   String? _error;
   int _loadGeneration = 0;
@@ -122,6 +123,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
 
   @override
   void dispose() {
+    _preloadTimeoutTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
@@ -312,7 +314,8 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       _preloadTimedOut = false;
       _error = null;
     });
-    Future.delayed(_kTabLoadTimeout, () {
+    _preloadTimeoutTimer?.cancel();
+    _preloadTimeoutTimer = Timer(_kTabLoadTimeout, () {
       if (mounted && gen == _loadGeneration && _preloading) {
         setState(() => _preloadTimedOut = true);
       }
