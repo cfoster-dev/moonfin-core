@@ -74,7 +74,7 @@ const _kAvatarSize = 40.0;
 const _kPillRadius = 36.0;
 const _kButtonSpacing = 12.0;
 const _kButtonSpacingMobile = 8.0;
-const _kButtonSpacingTV = 2.0;
+const _kButtonSpacingTV = 0.0;
 const _kMusicBarTitleMaxWidth = 280.0;
 
 class TopToolbar extends StatefulWidget {
