@@ -130,6 +130,10 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
   final _avatarFocus = FocusNode();
   final _homeFocus = FocusNode(debugLabel: 'TopToolbarHome');
   final _settingsFocus = FocusNode(debugLabel: 'TopToolbarSettings');
+  final GlobalKey _leftZoneKey = GlobalKey();
+  final GlobalKey _centerZoneKey = GlobalKey();
+  final GlobalKey _centerContentKey = GlobalKey();
+  final GlobalKey _rightZoneKey = GlobalKey();
   final _serverMessagesFocus = FocusNode(
     debugLabel: 'TopToolbarServerMessages',
   );
@@ -886,6 +890,52 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
     );
   }
 
+  Widget _buildGwynRightZone({required bool showClock}) {
+    final l10n = AppLocalizations.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        _wrapPill(
+          edgeGlow: false,
+          child: Row(
+            key: _centerContentKey,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _orderButton(
+                order: 95,
+                child: ExpandableIconButton(
+                  key: const ValueKey('toolbar_search'),
+                  forceExpanded: true,
+                  compact: true,
+                  icon: Icons.search_rounded,
+                  label: l10n.search,
+                  baseColor: Colors.white.withValues(alpha: 0.85),
+                  onPressed: () {
+                    if (_isActive(Destinations.search)) return;
+                    context.navigateTopLevel(Destinations.search);
+                  },
+                ),
+              ),
+              const SizedBox(width: 2),
+              _buildSettingsButton(
+                endsRow: true,
+                forceExpanded: true,
+                compact: true,
+                baseColor: Colors.white.withValues(alpha: 0.85),
+              ),
+            ],
+          ),
+        ),
+        if (showClock) ...[
+          const SizedBox(width: 6),
+          _buildEnd(),
+        ],
+      ],
+    );
+  }
+
   Widget _buildTablineEnd({required bool showClock}) {
     final l10n = AppLocalizations.of(context);
     return NavButtonStyle(
@@ -926,6 +976,7 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
     required bool endsRow,
     bool inlineLibrariesBefore = false,
     bool forceExpanded = false,
+    bool compact = false,
     Color? baseColor,
   }) {
     return _orderButton(
@@ -933,6 +984,7 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
       child: ExpandableIconButton(
         key: const ValueKey('toolbar_settings'),
         forceExpanded: forceExpanded,
+        compact: compact,
         icon: Icons.settings_rounded,
         label: AppLocalizations.of(context).settings,
         baseColor: baseColor,
@@ -1159,33 +1211,45 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
                           vPad: vPad,
                           showClock: showClock,
                         )
-                      : isLandscape
-                      ? SizedBox(
-                          height: toolbarHeight - (vPad * 2),
-                          child: Row(
-                            children: [
-                              _buildStart(),
-                              const SizedBox(width: 12),
-                              Expanded(child: Center(child: _buildCenter())),
-                              if (!isMobile) ...[
-                                const SizedBox(width: 12),
-                                _buildEnd(),
-                              ],
-                            ],
-                          ),
-                        )
                       : SizedBox(
                           height: toolbarHeight - (vPad * 2),
-                          child: Row(
-                            children: [
-                              _buildStart(),
-                              const SizedBox(width: 12),
-                              Expanded(child: _buildCenter()),
-                              if (!isMobile) ...[
-                                const SizedBox(width: 12),
-                                _buildEnd(),
-                              ],
-                            ],
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              if (isTV) {
+                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                  final lb = _leftZoneKey.currentContext?.findRenderObject() as RenderBox?;
+                                  final cz = _centerZoneKey.currentContext?.findRenderObject() as RenderBox?;
+                                  final cc = _centerContentKey.currentContext?.findRenderObject() as RenderBox?;
+                                  final rb = _rightZoneKey.currentContext?.findRenderObject() as RenderBox?;
+                                  if (lb != null && cz != null && cc != null && rb != null) {
+                                    debugPrint(
+                                      'V187_TOOLBAR_METRICS:viewport=${constraints.maxWidth.toStringAsFixed(1)}|left=${lb.size.width.toStringAsFixed(1)}|centerZone=${cz.size.width.toStringAsFixed(1)}|centerContent=${cc.size.width.toStringAsFixed(1)}|right=${rb.size.width.toStringAsFixed(1)}|fits=${cc.size.width <= cz.size.width}',
+                                    );
+                                  }
+                                });
+                              }
+                              return Row(
+                                children: [
+                                  KeyedSubtree(key: _leftZoneKey, child: _buildStart()),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: KeyedSubtree(
+                                      key: _centerZoneKey,
+                                      child: Center(child: _buildCenter(hubsOnlyOnTv: isTV)),
+                                    ),
+                                  ),
+                                  if (!isMobile) ...[
+                                    const SizedBox(width: 4),
+                                    KeyedSubtree(
+                                      key: _rightZoneKey,
+                                      child: isTV
+                                          ? _buildGwynRightZone(showClock: showClock)
+                                          : _buildEnd(),
+                                    ),
+                                  ],
+                                ],
+                              );
+                            },
                           ),
                         ),
                 ),
@@ -1453,7 +1517,7 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
     showUserMenu(context);
   }
 
-  Widget _buildCenter() {
+  Widget _buildCenter({bool hubsOnlyOnTv = false}) {
     final edgeGlow = AppColorScheme.edgeGlow;
     // C1: Hide unmapped Shuffle / Genres / Favorites utility buttons from locked Gwyn bar.
     const showShuffle = false;
@@ -1525,6 +1589,7 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
                   key: const ValueKey('toolbar_home'),
                   selected: _isActive(Destinations.home),
                   forceExpanded: alwaysExpanded,
+                  compact: hubsOnlyOnTv,
                   icon: Icons.home_rounded,
                   label: l10n.home,
                   baseColor: nextNavColor(),
@@ -1686,6 +1751,7 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
                       atlasKey: 'lib:${lib.serverId}:${lib.id}',
                       atlasSpec: atlas ? atlasLibrarySpec(l10n, lib) : null,
                       forceExpanded: alwaysExpanded,
+                      compact: hubsOnlyOnTv,
                       icon: libraryIcon(lib),
                       label: lib.name,
                       baseColor: nextNavColor(),
@@ -1728,7 +1794,7 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
                 ),
               ],
               // Tabline keeps search with the avatar on the right.
-              if (!tabline) ...[
+              if (!tabline && !hubsOnlyOnTv) ...[
               _gap(),
               _orderButton(
                 order: (order++).toDouble(),
@@ -1783,8 +1849,9 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
                 ),
               // The TV avatar menu has no settings, so Tabline keeps a
               // Settings tab there.
-              if (style == TopNavbarStyle.classic ||
-                  (tabline && PlatformDetection.isTV))
+              if (!hubsOnlyOnTv &&
+                  (style == TopNavbarStyle.classic ||
+                      (tabline && PlatformDetection.isTV)))
                 _buildSettingsButton(
                   // Settings ends the classic row. Tabline has search and the
                   // avatar after it.
@@ -1810,6 +1877,7 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
     IconData? icon,
     Widget Function(double size, Color color)? iconBuilder,
     bool forceExpanded = false,
+    bool compact = false,
     Color? baseColor,
     bool selected = false,
     required String atlasKey,
@@ -1822,6 +1890,7 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
     final button = ExpandableIconButton(
       key: key,
       forceExpanded: forceExpanded,
+      compact: compact,
       icon: icon,
       iconBuilder: iconBuilder,
       label: label,
@@ -2028,9 +2097,9 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
     );
   }
 
-  Widget _gap() => SizedBox(
+  Widget _gap({bool zeroOnTv = false}) => SizedBox(
     width: PlatformDetection.useLeanbackUi
-        ? _kButtonSpacingTV
+        ? (zeroOnTv ? 0.0 : _kButtonSpacingTV)
         : PlatformDetection.useMobileUi
         ? _kButtonSpacingMobile
         : _kButtonSpacing,

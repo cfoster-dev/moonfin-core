@@ -161,9 +161,11 @@ class _LoginScreenState extends State<LoginScreen> {
   List<String> _recentUsernames = const [];
 
   bool _supportsQuickConnect = false;
-  bool _showQuickConnect = true;
+  bool _showQuickConnect = false;
   bool _quickConnectWebLink = false;
   bool _tvKeyboardVisible = false;
+  bool _obscurePassword = true;
+  bool _serverUnreachable = false;
 
   Timer? _quickConnectTimer;
   String? _quickConnectCode;
@@ -377,7 +379,7 @@ class _LoginScreenState extends State<LoginScreen> {
         _server = server;
         _client = client;
         _supportsQuickConnect = supportsQC;
-        _showQuickConnect = supportsQC;
+        _showQuickConnect = false;
         _quickConnectWebLink = features.supportsQuickConnectWebLink;
       });
       final abs = onlineClientOf(client);
@@ -386,15 +388,11 @@ class _LoginScreenState extends State<LoginScreen> {
           !PlatformDetection.isTV) {
         unawaited(_loadOpenIdLabel(abs));
       }
-      if (supportsQC) {
-        _startQuickConnect(isInitial: true);
-      } else {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            _focusCredentialEntry();
-          }
-        });
-      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _focusCredentialEntry();
+        }
+      });
     }
   }
 
@@ -814,13 +812,12 @@ class _LoginScreenState extends State<LoginScreen> {
     await _retrySignIn();
   }
 
-  void _finishLoginWithError(String message) {
+  void _finishLoginWithError(String message, {bool unreachable = false}) {
     setState(() {
       _isLoading = false;
       _errorMessage = message;
+      _serverUnreachable = unreachable;
     });
-
-    if (!PlatformDetection.isTV) return;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -921,6 +918,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _serverUnreachable = false;
       _untrustedCertificate = false;
       _clientCertificateRequired = false;
     });
@@ -1027,11 +1025,40 @@ class _LoginScreenState extends State<LoginScreen> {
           setState(() => _isLoading = false);
           return;
         }
-        _finishLoginWithError(error);
+        final lower = error.toLowerCase();
+        final isBadCreds =
+            statusCode == 400 ||
+            statusCode == 401 ||
+            lower.contains('invalid username or password') ||
+            lower.contains('unauthorized');
+        final isUnreachable =
+            statusCode == null &&
+            (errorType == 'connectionError' ||
+                errorType == 'connectionTimeout' ||
+                errorType == 'receiveTimeout' ||
+                errorType == 'sendTimeout' ||
+                lower.contains('socketexception') ||
+                lower.contains('connection refused') ||
+                lower.contains('timed out'));
+        if (isBadCreds) {
+          _passwordController.clear();
+          _finishLoginWithError("That password didn't match. Try again.");
+        } else if (isUnreachable) {
+          _finishLoginWithError(
+            "Can't reach your server right now. Check your connection and try again.",
+            unreachable: true,
+          );
+        } else {
+          _finishLoginWithError(error);
+        }
       case SignInForbidden():
-        _finishLoginWithError(l10n.loginForbidden);
+        _passwordController.clear();
+        _finishLoginWithError("That password didn't match. Try again.");
       case ServerUnavailable():
-        _finishLoginWithError(l10n.serverUnavailable);
+        _finishLoginWithError(
+          "Can't reach your server right now. Check your connection and try again.",
+          unreachable: true,
+        );
       case SiloRequestRefused(:final failure):
         _finishLoginWithError(failure.message(l10n));
       case SiloChooseProfile(:final serverId):
@@ -1077,26 +1104,46 @@ class _LoginScreenState extends State<LoginScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                l10n.signIn,
+                (!_showQuickConnect &&
+                        widget.prefillUsername != null &&
+                        widget.prefillUsername!.trim().isNotEmpty)
+                    ? 'Sign in as ${widget.prefillUsername!.trim()}'
+                    : l10n.signIn,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
-                l10n.connectingToServer(_server!.name),
+                !_showQuickConnect
+                    ? 'Enter your password once \u2014 Gwyn remembers you on this TV.'
+                    : l10n.connectingToServer(_server!.name),
                 style: Theme.of(
                   context,
-                ).textTheme.bodySmall?.copyWith(color: _loginForeground(0.5)),
+                ).textTheme.bodySmall?.copyWith(color: _loginForeground(0.7)),
+                textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
               if (_supportsQuickConnect) ...[
-                _buildToggleRow(),
-                const SizedBox(height: 24),
-                if (_showQuickConnect)
-                  _buildQuickConnectContent()
-                else
+                if (_showQuickConnect) ...[
+                  _buildQuickConnectContent(),
+                  const SizedBox(height: 12),
+                  _buildActionButton(
+                    key: const ValueKey('login_use_password_instead'),
+                    label: 'Use password instead',
+                    focusNode: _pwBtnFocus,
+                    onPressed: _selectPassword,
+                  ),
+                ] else ...[
                   _buildCredentialsContent(),
+                  const SizedBox(height: 16),
+                  _buildActionButton(
+                    key: const ValueKey('login_use_code_instead'),
+                    label: 'Use a code instead',
+                    focusNode: _qcBtnFocus,
+                    onPressed: _selectQuickConnect,
+                  ),
+                ],
               ] else if (_isAbs) ...[
                 _buildAbsToggleRow(),
                 const SizedBox(height: 24),
@@ -1122,29 +1169,6 @@ class _LoginScreenState extends State<LoginScreen> {
         Flexible(child: content),
         const SizedBox(width: 40),
         _buildQuickConnectQr(_quickConnectQrUrl!),
-      ],
-    );
-  }
-
-  Widget _buildToggleRow() {
-    final l10n = AppLocalizations.of(context);
-    return Wrap(
-      alignment: WrapAlignment.center,
-      spacing: 12,
-      runSpacing: 12,
-      children: [
-        _buildToggleButton(
-          label: _isSilo ? l10n.siloCodeSignIn : l10n.quickConnect,
-          isSelected: _showQuickConnect,
-          focusNode: _qcBtnFocus,
-          onPressed: _selectQuickConnect,
-        ),
-        _buildToggleButton(
-          label: l10n.password,
-          isSelected: !_showQuickConnect,
-          focusNode: _pwBtnFocus,
-          onPressed: _selectPassword,
-        ),
       ],
     );
   }
@@ -1479,15 +1503,43 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 16),
         ],
-        if (_hasPassword || _usesApiKey)
+        if (_hasPassword || _usesApiKey) ...[
           _buildTextField(
             controller: _passwordController,
             focusNode: _passwordFocus,
             label: _usesApiKey ? l10n.absApiKey : l10n.password,
-            obscureText: true,
+            obscureText: _obscurePassword,
+            isPasswordField: true,
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _login(),
           ),
+          if (PlatformDetection.isTV) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                key: const ValueKey('login_password_visibility_toggle'),
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 18,
+                ),
+                label: Text(
+                  _obscurePassword ? 'Show password' : 'Hide password',
+                ),
+                style: _outlinedFocusStyle(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 10,
+                    horizontal: 16,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
         if (_usesApiKey) ...[
           const SizedBox(height: 8),
           Text(
@@ -1528,12 +1580,22 @@ class _LoginScreenState extends State<LoginScreen> {
               focusNode: _backFocus,
               onPressed: _navigateBack,
             ),
-            _buildActionButton(
-              label: l10n.signIn,
-              focusNode: _signInFocus,
-              onPressed: _isLoading ? null : _login,
-              isLoading: _isLoading,
-            ),
+            if (_serverUnreachable)
+              _buildActionButton(
+                key: const ValueKey('login_retry_btn'),
+                label: 'Retry',
+                focusNode: _signInFocus,
+                onPressed: _isLoading ? null : _login,
+                isLoading: _isLoading,
+              )
+            else
+              _buildActionButton(
+                key: const ValueKey('login_sign_in_btn'),
+                label: l10n.signIn,
+                focusNode: _signInFocus,
+                onPressed: _isLoading ? null : _login,
+                isLoading: _isLoading,
+              ),
           ],
         ),
       ],
@@ -1545,6 +1607,7 @@ class _LoginScreenState extends State<LoginScreen> {
     required FocusNode focusNode,
     required String label,
     bool obscureText = false,
+    bool isPasswordField = false,
     List<String> recentSuggestions = const [],
     TextInputAction? textInputAction,
     ValueChanged<String>? onSubmitted,
@@ -1610,6 +1673,20 @@ class _LoginScreenState extends State<LoginScreen> {
       decoration: InputDecoration(
         labelText: label,
         labelStyle: TextStyle(color: _loginForeground(0.5)),
+        suffixIcon: isPasswordField
+            ? IconButton(
+                key: const ValueKey('login_password_visibility_toggle'),
+                tooltip: obscureText ? 'Show password' : 'Hide password',
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+                icon: Icon(
+                  obscureText
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  color: _loginForeground(0.7),
+                ),
+              )
+            : null,
         filled: true,
         fillColor: _loginForeground(0.08),
         border: OutlineInputBorder(
@@ -1629,12 +1706,14 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildActionButton({
+    Key? key,
     required String label,
     required FocusNode focusNode,
     required VoidCallback? onPressed,
     bool isLoading = false,
   }) {
     return OutlinedButton(
+      key: key,
       focusNode: focusNode,
       onPressed: onPressed,
       style: _outlinedFocusStyle(

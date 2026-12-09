@@ -47,6 +47,9 @@ class ExpandableIconButton extends StatefulWidget {
   /// Atlas draws the tab joined to the panel that hangs under it.
   final bool attachedBelow;
 
+  /// Compact TV Option-B sizing so all hub stops + right-zone actions fit without scrolling.
+  final bool compact;
+
   const ExpandableIconButton({
     super.key,
     this.icon,
@@ -63,6 +66,7 @@ class ExpandableIconButton extends StatefulWidget {
     this.selected = false,
     this.trailing,
     this.attachedBelow = false,
+    this.compact = false,
   });
 
   @override
@@ -177,8 +181,8 @@ class _ExpandableIconButtonState extends State<ExpandableIconButton> {
     final isMobile = PlatformDetection.useMobileUi;
     final isTV = PlatformDetection.isTV;
     final desktopScale = _prefs.get(UserPreferences.desktopUiScale).scaleFactor;
-    final btnSize = (isMobile ? 40.0 : (isTV ? 44.0 : 56.0)) * desktopScale;
-    final iconSize = (isMobile ? 22.0 : (isTV ? 24.0 : 30.0)) * desktopScale;
+    final btnSize = (isMobile ? 40.0 : (isTV ? (44.0) : 56.0)) * desktopScale;
+    final iconSize = (isMobile ? 22.0 : (isTV ? (24.0) : 30.0)) * desktopScale;
     final focusColor = Color(_prefs.get(UserPreferences.focusColor).colorValue);
 
     // Gate focus visuals to keyboard/D-pad input
@@ -237,7 +241,7 @@ class _ExpandableIconButtonState extends State<ExpandableIconButton> {
               height: isMobile ? btnSize : null,
               constraints: BoxConstraints(
                 minWidth: btnSize,
-                maxWidth: isExpanded ? 200 : btnSize,
+                maxWidth: isExpanded ? (widget.compact ? 240 : 200) : btnSize,
               ),
               decoration: atlas
                   ? BoxDecoration(
@@ -258,7 +262,7 @@ class _ExpandableIconButtonState extends State<ExpandableIconButton> {
                 horizontal: atlas
                     ? (isMobile ? 12 : 16)
                     : isExpanded
-                    ? (isMobile ? 18 : 24)
+                    ? (isMobile ? 18 : (widget.compact ? 5.0 : 24))
                     : 0,
               ),
               child: Row(
@@ -272,13 +276,13 @@ class _ExpandableIconButtonState extends State<ExpandableIconButton> {
                         Icon(widget.icon, size: iconSize, color: fgColor),
                   ),
                   if (isExpanded) ...[
-                    const SizedBox(width: _kSpacing),
+                    SizedBox(width: widget.compact ? 3.0 : _kSpacing),
                     Flexible(
                       child: Text(
                         widget.label,
                         style: TextStyle(
                           color: fgColor,
-                          fontSize: isMobile ? 14 : (isTV ? 14 : 16),
+                          fontSize: isMobile ? 14 : (isTV ? (widget.compact ? 13.0 : 14.0) : 16),
                           fontWeight: FontWeight.w600,
                         ),
                         overflow: TextOverflow.ellipsis,

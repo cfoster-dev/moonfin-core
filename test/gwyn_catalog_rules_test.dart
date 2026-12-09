@@ -1,3 +1,28 @@
+import 'package:flutter/services.dart';
+import 'package:moonfin/auth/models/login_state.dart';
+import 'package:moonfin/auth/models/server.dart';
+import 'package:moonfin/auth/repositories/auth_repository.dart';
+import 'package:moonfin/auth/repositories/server_repository.dart';
+import 'package:moonfin/auth/store/authentication_store.dart';
+import 'package:moonfin/ui/screens/auth/login_screen.dart';
+import 'package:server_core/server_core.dart';
+// PERMANENT TEST RULE: Never run `flutter test -d <UDID>` or any integration test against the signed-in simulator 585F1099-388E-4068-97AF-E03CA6025D7D ? its teardown uninstalls the app and wipes sessions. Widget/fit tests run on host; any device integration test uses a separate throwaway simulator.
+import 'package:flutter/rendering.dart';
+import 'package:get_it/get_it.dart';
+import 'package:go_router/go_router.dart';
+import 'package:moonfin/auth/models/user.dart';
+import 'package:moonfin/auth/repositories/session_repository.dart';
+import 'package:moonfin/auth/repositories/user_repository.dart';
+import 'package:moonfin/data/repositories/user_views_repository.dart';
+import 'package:moonfin/data/services/media_server_client_factory.dart';
+import 'package:moonfin/data/services/plugin_sync_service.dart';
+import 'package:moonfin/l10n/app_localizations.dart';
+import 'package:moonfin/preference/seerr_preferences.dart';
+import 'package:moonfin/ui/widgets/expandable_icon_button.dart';
+import 'package:moonfin/ui/widgets/navigation_layout.dart';
+import 'package:moonfin/ui/widgets/top_toolbar.dart';
+import 'package:moonfin/util/game_library.dart';
+import 'package:playback_core/playback_core.dart';
 import 'package:moonfin/ui/widgets/downloads_nav_slot.dart';
 import 'package:moonfin/util/platform_detection.dart';
 import 'package:flutter/material.dart';
@@ -34,6 +59,101 @@ AggregatedItem _item(
     },
   );
 }
+
+
+class _FitFakeUserRepository extends Fake implements UserRepository {
+  @override
+  User? get currentUser => null;
+  @override
+  Stream<User?> get currentUserStream => const Stream.empty();
+}
+
+class _FitFakeUserViewsRepository extends ChangeNotifier
+    implements UserViewsRepository {
+  List<AggregatedLibrary> libs = const [];
+  @override
+  Future<List<AggregatedLibrary>?> getCachedUserViews() async => null;
+  @override
+  Future<List<AggregatedLibrary>> getUserViews() async => libs;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FitFakePluginSyncService extends ChangeNotifier
+    implements PluginSyncService {
+  @override
+  bool get seerrAvailable => false;
+  @override
+  bool get calendarAvailable => false;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FitFakeSessionRepository extends Fake implements SessionRepository {
+  @override
+  String? get activeUserId => null;
+}
+
+class _FitFakeGameLibraryRegistry extends Fake implements GameLibraryRegistry {
+  @override
+  bool get loaded => false;
+  @override
+  Future<void> refresh() async {}
+}
+
+class _FitFakePlaybackManager extends Fake implements PlaybackManager {
+  @override
+  final PlayerState state = PlayerState();
+  @override
+  final QueueService queueService = QueueService();
+}
+
+class _FitFakeClientFactory extends Fake implements MediaServerClientFactory {}
+
+
+class _LoginFakeServerRepository extends Fake implements ServerRepository {
+  final Server _server = Server(
+    id: 'srv-1',
+    name: 'Gwyn Server',
+    address: 'https://lugh.tail1e7b54.ts.net:8443/jellyfin/95e0adf6-177f-4906-a13c-153a97fe5c49',
+    version: '10.10.0',
+    serverType: ServerType.jellyfin,
+    dateAdded: DateTime(2026),
+  );
+  @override
+  Future<void> loadStoredServers() async {}
+  @override
+  Server? getServer(String id) => id == _server.id ? _server : null;
+  @override
+  Future<Server> withCheckedType(Server server) async => server;
+}
+
+class _LoginFakeAuthRepository extends Fake implements AuthRepository {
+  LoginState nextResult = const SignInForbidden();
+  @override
+  Future<LoginState> authenticate({
+    required MediaServerClient client,
+    required String serverId,
+    required String username,
+    required String password,
+  }) async => nextResult;
+}
+
+class _LoginFakeAuthStore extends Fake implements AuthenticationStore {
+  @override
+  List<PrivateUser> getUsers(String serverId) => <PrivateUser>[];
+}
+
+class _LoginFakeClientFactory extends Fake implements MediaServerClientFactory {
+  @override
+  MediaServerClient getClient({
+    required String serverId,
+    required ServerType serverType,
+    required String baseUrl,
+  }) => _LoginFakeMediaServerClient();
+}
+
+class _LoginFakeMediaServerClient extends Fake implements MediaServerClient {}
 
 void main() {
   test('Documentaries sub-topic rows keep >=5 and hide <5', () {
@@ -459,5 +579,287 @@ void main() {
     PlatformDetection.setTvMode(true);
     addTearDown(() => PlatformDetection.setTvMode(false));
     expect(DownloadsNavSlot.isSupported(), isFalse);
+  });
+
+  testWidgets('v187 TopToolbar Option B: Chris 6 and Katie 9 hubs fit 1920x1080 with right-zone Search/Settings and zero truncation', (tester) async {
+    Future<void> runProfile(String profileName, List<AggregatedLibrary> libs, List<String> expectedHubs) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      PlatformDetection.setTvMode(true);
+      addTearDown(() => PlatformDetection.setTvMode(false));
+
+      SharedPreferences.setMockInitialValues({});
+      final store = PreferenceStore();
+      await store.init();
+      final prefs = UserPreferences(store);
+      await prefs.set(UserPreferences.showLibrariesIndividually, true);
+      await prefs.set(UserPreferences.topNavbarStyle, TopNavbarStyle.classic);
+      await prefs.set(UserPreferences.clockBehavior, ClockBehavior.always);
+      await prefs.set(UserPreferences.showSyncPlayButton, false);
+
+      final viewsRepo = _FitFakeUserViewsRepository()..libs = libs;
+      final getIt = GetIt.instance;
+      await getIt.reset();
+      getIt.registerSingleton<PreferenceStore>(store);
+      getIt.registerSingleton<UserPreferences>(prefs);
+      getIt.registerSingleton<UserRepository>(_FitFakeUserRepository());
+      getIt.registerSingleton<UserViewsRepository>(viewsRepo);
+      getIt.registerSingleton<PluginSyncService>(_FitFakePluginSyncService());
+      getIt.registerSingleton<SeerrPreferences>(SeerrPreferences(store, _FitFakeSessionRepository()));
+      getIt.registerSingleton<GameLibraryRegistry>(_FitFakeGameLibraryRegistry());
+      getIt.registerSingleton<PlaybackManager>(_FitFakePlaybackManager());
+      getIt.registerSingleton<MediaServerClientFactory>(_FitFakeClientFactory());
+      addTearDown(() async {
+        NavigationLayout.chromeFocusRoots.clear();
+        await GetIt.instance.reset();
+      });
+
+      final overflowErrors = <FlutterErrorDetails>[];
+      final oldOnError = FlutterError.onError;
+      FlutterError.onError = (details) {
+        if (details.exceptionAsString().contains('RenderFlex overflowed')) {
+          overflowErrors.add(details);
+        }
+        oldOnError?.call(details);
+      };
+      addTearDown(() => FlutterError.onError = oldOnError);
+
+      final router = GoRouter(
+        routes: [
+          GoRoute(path: '/', builder: (_, __) => const Scaffold(body: TopToolbar(activeRoute: '/'))),
+        ],
+      );
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(size: Size(1920, 1080), textScaler: TextScaler.noScaling),
+          child: MaterialApp.router(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(overflowErrors, isEmpty, reason: 'Zero RenderFlex overflow expected for ');
+
+      final scrollFinder = find.descendant(
+        of: find.byType(TopToolbar),
+        matching: find.byWidgetPredicate((w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal),
+      );
+      expect(scrollFinder, findsOneWidget);
+      final centerZoneRect = tester.getRect(scrollFinder);
+      final centerContentFinder = find.descendant(of: scrollFinder, matching: find.byType(Row)).first;
+      final centerContentRect = tester.getRect(centerContentFinder);
+
+      expect(centerContentRect.width, lessThanOrEqualTo(centerZoneRect.width + 0.01),
+          reason: '\ centerContent (\) must fit inside centerZone (\)');
+
+      // Check every expected hub label is present in order, inside viewport, and not truncated
+      final hubTexts = <String>[];
+      double prevLeft = -1;
+      for (final label in expectedHubs) {
+        final f = find.descendant(of: scrollFinder, matching: find.text(label));
+        expect(f, findsOneWidget, reason: 'Missing hub \ on ');
+        final rect = tester.getRect(f);
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(1920));
+        expect(rect.left, greaterThan(prevLeft), reason: 'Hub \ out of order on ');
+        prevLeft = rect.left;
+        final rp = tester.renderObject<RenderParagraph>(f);
+        expect(rp.didExceedMaxLines, isFalse, reason: 'Truncated hub label \ on ');
+        hubTexts.add(label);
+      }
+      expect(hubTexts, expectedHubs);
+
+      // Search & Settings in right zone, right of last hub
+      final searchFinder = find.byKey(const ValueKey('toolbar_search'));
+      final settingsFinder = find.byKey(const ValueKey('toolbar_settings'));
+      expect(searchFinder, findsOneWidget);
+      expect(settingsFinder, findsOneWidget);
+      expect(find.descendant(of: scrollFinder, matching: searchFinder), findsNothing);
+      expect(find.descendant(of: scrollFinder, matching: settingsFinder), findsNothing);
+
+      final searchRect = tester.getRect(searchFinder);
+      final settingsRect = tester.getRect(settingsFinder);
+      final lastHubRect = tester.getRect(find.descendant(of: scrollFinder, matching: find.text(expectedHubs.last)));
+      expect(searchRect.left, greaterThan(lastHubRect.right), reason: 'Clear gap between last hub and Search');
+      expect(settingsRect.left, greaterThan(searchRect.right));
+      expect(settingsRect.right, lessThanOrEqualTo(1920));
+
+      // Clear gap between badge/start and first hub
+      final firstHubRect = tester.getRect(find.descendant(of: scrollFinder, matching: find.text(expectedHubs.first)));
+      final gwynBadge = find.descendant(of: find.byType(TopToolbar), matching: find.text('GWYN'));
+      expect(gwynBadge, findsOneWidget);
+      final badgeRect = tester.getRect(gwynBadge);
+      expect(firstHubRect.left, greaterThan(badgeRect.right), reason: 'Clear gap between GWYN badge and first hub');
+
+      // Clock visible
+      final clockFinder = find.descendant(
+        of: find.byType(TopToolbar),
+        matching: find.byWidgetPredicate((w) => w is Text && ((w.data ?? '').contains('AM') || (w.data ?? '').contains('PM') || (w.data ?? '').contains(':'))),
+      );
+      expect(clockFinder, findsWidgets);
+      final clockRect = tester.getRect(clockFinder.first);
+      expect(clockRect.left, greaterThan(settingsRect.right));
+      expect(clockRect.right, lessThanOrEqualTo(1920));
+
+      final toolbarRow = tester.widgetList<Row>(find.descendant(of: find.byType(TopToolbar), matching: find.byType(Row))).first;
+      final leftZoneRect = tester.getRect(find.byWidget(toolbarRow.children.first));
+      final rightZoneRect = tester.getRect(find.byWidget(toolbarRow.children.last));
+
+      // Measure clock hidden shrinks right zone
+      await prefs.set(UserPreferences.clockBehavior, ClockBehavior.never);
+      await tester.pumpAndSettle();
+      final rightZoneNoClockRect = tester.getRect(find.byWidget(
+        tester.widgetList<Row>(find.descendant(of: find.byType(TopToolbar), matching: find.byType(Row))).first.children.last,
+      ));
+      expect(rightZoneNoClockRect.width, lessThan(rightZoneRect.width));
+
+      // Attempt D-pad focus traversal across avatar -> hubs -> Search -> Settings
+      NavigationLayout.focusNavbarAvatarNotifier.value?.call();
+      await tester.pump();
+      final visited = <String>[];
+      String currentFocusText() {
+        final f = FocusManager.instance.primaryFocus;
+        if (f == null) return 'NONE';
+        final ctx = f.context;
+        if (ctx is Element) {
+          String? txt;
+          void walk(Element el) {
+            if (txt != null) return;
+            final w = el.widget;
+            if (w is Text && (w.data ?? '').trim().isNotEmpty) {
+              txt = w.data!.trim();
+              return;
+            }
+            el.visitChildren(walk);
+          }
+          walk(ctx);
+          if (txt != null) return txt!;
+        }
+        return f.debugLabel ?? 'Avatar';
+      }
+      visited.add(currentFocusText());
+      for (int i = 0; i < expectedHubs.length + 4; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump();
+        final lbl = currentFocusText();
+        if (visited.isEmpty || visited.last != lbl) visited.add(lbl);
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      final afterRightAtEnd = currentFocusText();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      final afterLeftFromSettings = currentFocusText();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      final afterLeftFromSearch = currentFocusText();
+      debugPrint(
+        'V187_WIDGET_FOCUS_WALK profile=$profileName|visited=${visited.join("->")}|'
+        'stayAtEnd=$afterRightAtEnd|leftFromSettings=$afterLeftFromSettings|leftFromSearch=$afterLeftFromSearch',
+      );
+      expect(visited, containsAllInOrder([...expectedHubs, 'Search', 'Settings']));
+      expect(afterRightAtEnd, 'Settings');
+      expect(afterLeftFromSettings, 'Search');
+      expect(afterLeftFromSearch, expectedHubs.last);
+
+      debugPrint(
+        'V187_FIT_MEASURE profile=$profileName|viewport=1920.0|'
+        'left=${leftZoneRect.width.toStringAsFixed(1)}|'
+        'centerContent=${centerContentRect.width.toStringAsFixed(1)}|'
+        'centerZone=${centerZoneRect.width.toStringAsFixed(1)}|'
+        'right=${rightZoneRect.width.toStringAsFixed(1)}|'
+        'rightNoClock=${rightZoneNoClockRect.width.toStringAsFixed(1)}|'
+        'total=${(leftZoneRect.width + centerZoneRect.width + rightZoneRect.width + 8.0).toStringAsFixed(1)}',
+      );
+    }
+
+    const chrisLibs = [
+      AggregatedLibrary(id: 'c1', name: 'Channels', collectionType: 'tvshows', serverId: 's1'),
+      AggregatedLibrary(id: 'c2', name: 'Movies', collectionType: 'movies', serverId: 's1'),
+      AggregatedLibrary(id: 'c3', name: 'Series', collectionType: 'tvshows', serverId: 's1'),
+      AggregatedLibrary(id: 'c4', name: 'Anime Series', collectionType: 'tvshows', serverId: 's1'),
+      AggregatedLibrary(id: 'c5', name: 'Collections', collectionType: 'boxsets', serverId: 's1'),
+    ];
+    const katieLibs = [
+      ...chrisLibs,
+      AggregatedLibrary(id: 'k1', name: 'Documentaries', collectionType: 'tvshows', serverId: 's1'),
+      AggregatedLibrary(id: 'k2', name: 'Britannia', collectionType: 'tvshows', serverId: 's1'),
+      AggregatedLibrary(id: 'k3', name: 'Awen', collectionType: 'tvshows', serverId: 's1'),
+    ];
+
+    await runProfile('Chris', chrisLibs, ['Home', 'Channels', 'Movies', 'Series', 'Anime', 'Collections']);
+    await runProfile('Katie', katieLibs, ['Home', 'Channels', 'Movies', 'Series', 'Anime', 'Collections', 'Documentaries', 'Britannia', 'Awen']);
+  });
+
+  testWidgets('v187 LoginScreen TV password-first: prefilled heading, password focused, toggle, Use a code instead secondary, wrong-password & unreachable errors', (tester) async {
+    PlatformDetection.setTvMode(true);
+    addTearDown(() => PlatformDetection.setTvMode(false));
+
+    SharedPreferences.setMockInitialValues({});
+    final store = PreferenceStore();
+    await store.init();
+    final prefs = UserPreferences(store);
+    final authRepo = _LoginFakeAuthRepository();
+
+    final getIt = GetIt.instance;
+    await getIt.reset();
+    getIt.registerSingleton<PreferenceStore>(store);
+    getIt.registerSingleton<UserPreferences>(prefs);
+    getIt.registerSingleton<ServerRepository>(_LoginFakeServerRepository());
+    getIt.registerSingleton<AuthRepository>(authRepo);
+    getIt.registerSingleton<SessionRepository>(_FitFakeSessionRepository());
+    getIt.registerSingleton<MediaServerClientFactory>(_LoginFakeClientFactory());
+    getIt.registerSingleton<AuthenticationStore>(_LoginFakeAuthStore());
+    getIt.registerSingleton<UserRepository>(_FitFakeUserRepository());
+    addTearDown(() async => GetIt.instance.reset());
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const LoginScreen(
+          serverId: 'srv-1',
+          prefillUsername: 'Katie',
+          hasPassword: true,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('Sign in as Katie'), findsOneWidget);
+    expect(find.text('Enter your password once \u2014 Gwyn remembers you on this TV.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('login_use_code_instead')), findsOneWidget);
+    expect(find.text('Use a code instead'), findsOneWidget);
+    expect(find.text('Waiting for authorization...'), findsNothing);
+
+    // Toggle password visibility
+    final toggleFinder = find.byKey(const ValueKey('login_password_visibility_toggle'));
+    expect(toggleFinder, findsOneWidget);
+    expect(find.text('Show password'), findsOneWidget);
+    await tester.tap(toggleFinder);
+    await tester.pump();
+    expect(find.text('Hide password'), findsOneWidget);
+
+    // Wrong password renders plain error
+    authRepo.nextResult = const SignInForbidden();
+    await tester.tap(find.byKey(const ValueKey('login_sign_in_btn')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text("That password didn't match. Try again."), findsOneWidget);
+
+    // Server unreachable renders plain message + Retry button
+    authRepo.nextResult = const ServerUnavailable();
+    await tester.tap(find.byKey(const ValueKey('login_sign_in_btn')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text("Can't reach your server right now. Check your connection and try again."), findsOneWidget);
+    expect(find.byKey(const ValueKey('login_retry_btn')), findsOneWidget);
   });
 }
