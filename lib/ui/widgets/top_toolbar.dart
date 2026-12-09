@@ -906,7 +906,6 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
         _wrapPill(
           edgeGlow: false,
           child: Row(
-            key: _centerContentKey,
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1609,6 +1608,7 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
+            key: _centerContentKey,
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -2144,7 +2144,7 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
             color: AppColorScheme.accentTitles
                 ? AppColorScheme.accentSecondary
                 : Colors.white.withValues(alpha: 0.9),
-            fontSize: 22,
+            fontSize: PlatformDetection.isTV ? 18 : 22,
             fontWeight: FontWeight.w500,
             shadows: glow.isEmpty ? null : glow,
           ),

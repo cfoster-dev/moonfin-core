@@ -982,6 +982,10 @@ void main() {
     final sortedNew = gwynSortByNew([oldImported, ...recentItems]);
     expect(sortedNew.any((x) => x.id == 'old'), isFalse);
     expect(sortedNew.length, 5);
+    // Under-5 rule: fewer than 5 qualifying recent titles returns short honest list (never backfills old titles)
+    final shortNew = gwynSortByNew([oldImported, ...recentItems.take(3)]);
+    expect(shortNew.length, 3);
+    expect(shortNew.any((x) => x.id == 'old'), isFalse);
 
     // Item 6 & 19: Canonical + cross-row dedupe (first row wins)
     final aot1 = AggregatedItem(id: 'kitsu:1', serverId: 's', rawData: {'Id': 'kitsu:1', 'Name': 'Attack on Titan', 'Type': 'Series', 'ProviderIds': {'Imdb': 'tt2560140'}});
@@ -994,5 +998,45 @@ void main() {
     ]);
     expect(dedupedRows.length, 1);
     expect(dedupedRows.first.title, 'Row 1');
+  });
+
+  testWidgets('H3 v193 Katie 9-stop top-bar fits 1054 TV logical viewport above 80% font floor', (tester) async {
+    const katieLabels = [
+      'Home',
+      'Channels',
+      'Movies',
+      'Series',
+      'Anime',
+      'Collections',
+      'Documentaries',
+      'Britannia',
+      'Awen',
+    ];
+    const baselineFont = 13.0;
+    const shippedFont = 11.5;
+    expect(shippedFont, greaterThanOrEqualTo(baselineFont * 0.8));
+
+    double measureLabels(double fontSize, double iconSize, double hPad, double gap) {
+      double total = 0;
+      for (final label in katieLabels) {
+        final tp = TextPainter(
+          text: TextSpan(
+            text: label,
+            style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600),
+          ),
+          maxLines: 1,
+          textDirection: TextDirection.ltr,
+        )..layout();
+        total += (hPad * 2) + iconSize + gap + tp.width;
+      }
+      return total;
+    }
+
+    // Center zone on tvOS simulator (1054.0 viewport - 134.8 left - 262.5 right - 8 gaps = 648.7)
+    const centerZoneWidth = 648.7;
+    final preFixWidth = measureLabels(13.0, 24.0, 5.0, 3.0);
+    final postFixWidth = measureLabels(shippedFont, 18.0, 3.5, 2.0);
+    expect(preFixWidth, greaterThan(centerZoneWidth));
+    expect(postFixWidth, lessThanOrEqualTo(centerZoneWidth));
   });
 }

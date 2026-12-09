@@ -57,6 +57,9 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
   late final GwynResilienceCacheStore _cacheStore;
   String _hubTitle = '';
   bool _loading = true;
+  bool _preloading = false;
+  bool _preloadTimedOut = false;
+  static const Duration _kTabLoadTimeout = Duration(seconds: 12);
   String? _error;
   int _loadGeneration = 0;
 
@@ -304,8 +307,15 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
   Future<void> _loadHub() async {
     final gen = ++_loadGeneration;
     setState(() {
-      _loading = true;
+      _loading = _topFolders.isEmpty;
+      _preloading = true;
+      _preloadTimedOut = false;
       _error = null;
+    });
+    Future.delayed(_kTabLoadTimeout, () {
+      if (mounted && gen == _loadGeneration && _preloading) {
+        setState(() => _preloadTimedOut = true);
+      }
     });
 
     // R4 Step 1: Hydrate last-good hub payload immediately before any network call.
@@ -377,16 +387,27 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
         _error = null;
       });
 
-      // Full folder preloads in bounded batches (concurrency 6) so Spotlight renders
-      // promptly without saturating AIOMetadata, while keeping 200-item depth.
-      final topList = folders.take(75).toList();
+      // Prioritize active/Spotlight and core tab folders first so Spotlight
+      // renders immediately without waiting behind 70+ genre/decade folders.
+      int folderPriority(AggregatedItem f) {
+        final fn = f.name.trim().toLowerCase();
+        if (fn == 'spotlight') return 0;
+        if (fn == 'by service' || fn == "katie's topics") return 1;
+        if (fn == 'genres' || fn == 'decades' || fn.contains('by year')) return 2;
+        if (fn.contains('trending') || fn.contains('popular') || fn.contains('top rated') || fn.contains('new')) return 3;
+        return 4;
+      }
+
+      final topList = folders.take(75).toList()
+        ..sort((a, b) => folderPriority(a).compareTo(folderPriority(b)));
+      final useSkipCache = _childrenCache.isEmpty;
       for (var i = 0; i < topList.length; i += 6) {
         if (!mounted || gen != _loadGeneration) return;
         final batch = topList.skip(i).take(6);
         await Future.wait(
           batch.map((f) async {
             try {
-              final kids = await _fetchChildren(f.id, limit: 200, skipCache: true);
+              final kids = await _fetchChildren(f.id, limit: 200, skipCache: useSkipCache);
               final fn = f.name.trim().toLowerCase();
               if (fn == 'genres' ||
                   fn == 'spotlight' ||
@@ -401,7 +422,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                 for (final fid in collapsedIds) {
                   final fKids = fid == f.id
                       ? kids
-                      : await _fetchChildren(fid, limit: 200, skipCache: true);
+                      : await _fetchChildren(fid, limit: 200, skipCache: useSkipCache);
                   final subList = fKids.take(80).where((sub) {
                     final st = (sub.type ?? '').toLowerCase();
                     return st == 'folder' || st == 'collectionfolder' || st == 'boxset';
@@ -414,7 +435,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                           await _fetchChildren(
                             sub.id,
                             limit: 200,
-                            skipCache: true,
+                            skipCache: useSkipCache,
                             paginateAll: fn == 'by service',
                           );
                         } catch (_) {}
@@ -431,7 +452,9 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
         if (mounted && gen == _loadGeneration) setState(() {});
       }
       if (!mounted || gen != _loadGeneration) return;
-      setState(() {});
+      setState(() {
+        _preloading = false;
+      });
       unawaited(_persistHubSnapshot());
     } catch (e) {
       if (!mounted || gen != _loadGeneration) return;
@@ -805,12 +828,21 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     final f = targetFolder.first;
     final children = _cachedChildren(f.id) ?? const [];
     if (children.isEmpty) {
-      _fetchChildren(f.id, limit: 200).then((_) {
-        if (mounted) setState(() {});
-      });
-      return const Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(child: CircularProgressIndicator(color: _green)),
+      if (_preloading && !_preloadTimedOut) {
+        _fetchChildren(f.id, limit: 200).then((_) {
+          if (mounted) setState(() {});
+        });
+        return const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: CircularProgressIndicator(color: _green)),
+        );
+      }
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 32),
+        child: Text(
+          'No titles available in $tab.',
+          style: const TextStyle(color: Colors.white70, fontSize: 15),
+        ),
       );
     }
 
@@ -1114,26 +1146,54 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     }
     if (filteredFolders.isEmpty) {
       debugPrint('UNMAPPED_TAB:Anime:$tab');
-      return const SizedBox.shrink();
+      if (_preloading && !_preloadTimedOut) {
+        return const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: CircularProgressIndicator(color: _green)),
+        );
+      }
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 32),
+        child: Text(
+          'No titles available in $tab.',
+          style: const TextStyle(color: Colors.white70, fontSize: 15),
+        ),
+      );
+    }
+    final rows = <Widget>[
+      for (final sec in filteredFolders.take(16)) ...[
+        if ((loaded[sec.id] ?? const []).any((i) => (i.type ?? '').toLowerCase() == 'series'))
+          _buildPosterRow(
+            '${sec.name} · Series',
+            gwynSortByPopularityOrRating(filterByMediaType(loaded[sec.id]!, 'series')),
+            inAnime: true,
+          ),
+        if ((loaded[sec.id] ?? const []).any((i) => (i.type ?? '').toLowerCase() == 'movie'))
+          _buildPosterRow(
+            '${sec.name} · Movies',
+            gwynSortByPopularityOrRating(filterByMediaType(loaded[sec.id]!, 'movie')),
+            inAnime: true,
+          ),
+      ],
+    ];
+    if (rows.isEmpty) {
+      if (_preloading && !_preloadTimedOut) {
+        return const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: CircularProgressIndicator(color: _green)),
+        );
+      }
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 32),
+        child: Text(
+          'No titles available in $tab.',
+          style: const TextStyle(color: Colors.white70, fontSize: 15),
+        ),
+      );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final sec in filteredFolders.take(16)) ...[
-          if ((loaded[sec.id] ?? const []).any((i) => (i.type ?? '').toLowerCase() == 'series'))
-            _buildPosterRow(
-              '${sec.name} · Series',
-              gwynSortByPopularityOrRating(filterByMediaType(loaded[sec.id]!, 'series')),
-              inAnime: true,
-            ),
-          if ((loaded[sec.id] ?? const []).any((i) => (i.type ?? '').toLowerCase() == 'movie'))
-            _buildPosterRow(
-              '${sec.name} · Movies',
-              gwynSortByPopularityOrRating(filterByMediaType(loaded[sec.id]!, 'movie')),
-              inAnime: true,
-            ),
-        ],
-      ],
+      children: rows,
     );
   }
 
@@ -1742,13 +1802,20 @@ class _GwynHubTabPillState extends State<_GwynHubTabPill> {
 
   @override
   Widget build(BuildContext context) {
-    final bg = widget.selected
-        ? _green
-        : (_focused ? _green.withValues(alpha: 0.25) : _panel);
-    final fg = widget.selected ? const Color(0xFF0A1412) : Colors.white;
+    // B3 (C1): All three pill states must be visually distinct:
+    // - focused+selected: solid green fill + white 2.5px outer ring + glow
+    // - selected-not-focused: solid green fill, no ring, no glow
+    // - focused-not-selected: dark panel fill + green 2.5px ring + glow
+    final bg = widget.selected ? _green : _panel;
+    final fg = widget.selected
+        ? const Color(0xFF0A1412)
+        : (_focused ? _green : Colors.white);
     final border = _focused
-        ? Border.all(color: Colors.white, width: 2.5)
-        : Border.all(color: widget.selected ? _green : const Color(0x5534F5A5), width: 1.2);
+        ? Border.all(color: widget.selected ? Colors.white : _green, width: 2.5)
+        : Border.all(
+            color: widget.selected ? _green : const Color(0x5534F5A5),
+            width: 1.2,
+          );
 
     return Focus(
       focusNode: widget.focusNode,

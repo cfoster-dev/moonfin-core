@@ -154,6 +154,10 @@ class MediaCard extends StatefulWidget {
   /// labels a card that has no artwork.
   final bool showLabel;
 
+  /// When true, the title and subtitle under the artwork are only visible while
+  /// the card is focused/active (Gwyn Home 2B), while preserving row layout height.
+  final bool showLabelOnlyWhenFocused;
+
   /// Gives the label the classic home rows' larger type and spacing.
   final bool classicHomeLabel;
 
@@ -229,6 +233,7 @@ class MediaCard extends StatefulWidget {
     this.fitImage = false,
     this.isBanner = false,
     this.showLabel = true,
+    this.showLabelOnlyWhenFocused = false,
     this.classicHomeLabel = false,
     this.animeMarkerItemId,
     this.posterBadgeItemId,
@@ -532,24 +537,35 @@ class _MediaCardState extends State<MediaCard> with FocusStateMixin {
                     SizedBox(height: widget.title != null ? 2 : 6),
                     widget.subtitleWidget!,
                   ],
-                ] else if (widget.showLabel) ...[
+                ] else if (widget.showLabel && (!widget.showLabelOnlyWhenFocused || cardActive)) ...[
                   if (widget.title != null) ...[
                     SizedBox(height: labelGap),
-                    SizedBox(
-                      height: titleLineHeight,
-                      width: cardWidth,
-                      child: showMarquee
-                          ? MarqueeText(
-                              text: widget.title!,
-                              style: titleStyle,
-                            )
-                          : Text(
+                    widget.showLabelOnlyWhenFocused
+                        ? SizedBox(
+                            width: cardWidth,
+                            child: Text(
                               widget.title!,
-                              maxLines: 1,
+                              maxLines: 2,
+                              softWrap: true,
                               overflow: TextOverflow.ellipsis,
                               style: titleStyle,
                             ),
-                    ),
+                          )
+                        : SizedBox(
+                            height: titleLineHeight,
+                            width: cardWidth,
+                            child: showMarquee
+                                ? MarqueeText(
+                                    text: widget.title!,
+                                    style: titleStyle,
+                                  )
+                                : Text(
+                                    widget.title!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: titleStyle,
+                                  ),
+                          ),
                   ],
                   if (widget.subtitleWidget != null) ...[
                     SizedBox(height: widget.title != null ? 2 : 6),
@@ -571,6 +587,8 @@ class _MediaCardState extends State<MediaCard> with FocusStateMixin {
                               style: subtitleStyle,
                             ),
                     ),
+                ] else if (widget.showLabel && widget.showLabelOnlyWhenFocused) ...[
+                  SizedBox(height: labelGap + titleLineHeight + subtitleLineHeight),
                 ],
               ],
             );

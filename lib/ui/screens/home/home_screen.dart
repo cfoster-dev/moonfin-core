@@ -684,7 +684,8 @@ class _HomeShellState extends State<_HomeShell>
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (backdropStyle != UserPreferences.homeBackdropOff)
+                  if (!PlatformDetection.isTV &&
+                      backdropStyle != UserPreferences.homeBackdropOff)
                     ValueListenableBuilder<String?>(
                       valueListenable: _backdropUrlNotifier,
                       builder: (context, url, _) {
@@ -1275,11 +1276,9 @@ class _ContentRowsState extends State<_ContentRows>
   }
 
   bool _isMediaBarEnabledByMode() {
-    // Gwyn B4: Both Chris and Katie use the rows-only Home layout on TV;
-    // never replace or precede rows with a full-screen preview home.
-    if (PlatformDetection.isTV) return false;
-    final mode = widget.prefs.get(UserPreferences.mediaBarMode);
-    return UserPreferences.isMediaBarModeEnabled(mode);
+    // Gwyn B0: Media-bar / hero preview path is permanently disabled on Home
+    // so no profile preference, migration, or settings state can render it.
+    return false;
   }
 
   bool _useMedia3InlinePreview() {
@@ -2521,15 +2520,32 @@ class _ContentRowsState extends State<_ContentRows>
     return bestMatch['Index'] as int?;
   }
 
-  bool _isMediaBarIncluded() {
-    if (!_isMediaBarEnabledByMode()) {
-      return false;
+  String _gwynHomeCardSubtitle(AggregatedItem item) {
+    final parts = <String>[];
+    final rating = item.communityRating;
+    if (rating != null && rating > 0) {
+      parts.add('★ ${rating.toStringAsFixed(1)}');
     }
+    final runtime = item.runTimeTicks ?? 0;
+    final pct = item.playedPercentage ?? 0.0;
+    if (runtime > 0 && pct > 0 && pct < 100) {
+      final remainingTicks = (runtime * (1.0 - (pct / 100.0))).round();
+      final mins = (remainingTicks / 600000000).round();
+      if (mins > 0) {
+        parts.add('${mins}m left');
+      }
+    } else if (runtime > 0 && pct <= 0) {
+      final totalMins = (runtime / 600000000).round();
+      if (totalMins > 0) {
+        parts.add('${totalMins}m left');
+      }
+    }
+    return parts.join(' · ');
+  }
 
-    final mediaBarState = widget.mediaBarViewModel.state;
-    return mediaBarState is MediaBarLoading ||
-        mediaBarState is MediaBarError ||
-        (mediaBarState is MediaBarReady && mediaBarState.items.isNotEmpty);
+  bool _isMediaBarIncluded() {
+    // Gwyn B0: Permanently disabled; Home is always rows-only.
+    return false;
   }
 
   bool _isHomeRouteActive() {
@@ -6517,7 +6533,9 @@ class _ContentRowsState extends State<_ContentRows>
             cardTitle = item.name;
             final showUserRatings = item.rawData['ShowUserRatings'] == true;
             final userRating = item.rawData['UserRating'] as String? ?? '';
-            if (showUserRatings && userRating.isNotEmpty) {
+            if (PlatformDetection.isTV) {
+              cardSubtitle = _gwynHomeCardSubtitle(item);
+            } else if (showUserRatings && userRating.isNotEmpty) {
               cardSubtitle = userRating;
             } else {
               cardSubtitle = (canUseExpandedV2Card &&
@@ -6551,6 +6569,7 @@ class _ContentRowsState extends State<_ContentRows>
                               ? null
                               : cardTitle),
                     showLabel: !isWatchingNow && !isCarousel,
+                    showLabelOnlyWhenFocused: PlatformDetection.isTV,
                     imageOverlays: isWatchingNow
                         ? _buildWatchingNowOverlays(item, l10n)
                         : (isSeerrGenreCard
