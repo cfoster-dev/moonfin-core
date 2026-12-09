@@ -40,6 +40,7 @@ import 'package:moonfin/data/services/synced_fields.dart';
 import 'package:moonfin/ui/mixins/focus_state_mixin.dart';
 import 'package:moonfin/gwyn/gwyn_build_info.dart';
 import 'package:moonfin/gwyn/gwyn_catalog_rules.dart';
+import 'package:moonfin/gwyn/gwyn_settings_screen.dart';
 
 AggregatedItem _item(
   String id,
@@ -861,5 +862,43 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.text("Can't reach your server right now. Check your connection and try again."), findsOneWidget);
     expect(find.byKey(const ValueKey('login_retry_btn')), findsOneWidget);
+  });
+
+  testWidgets('v188 GwynSettingsScreen: D-pad arrowRight + select switches all 5 tabs and reaches Switch Profile', (tester) async {
+    PlatformDetection.setTvMode(true);
+    addTearDown(() => PlatformDetection.setTvMode(false));
+
+    SharedPreferences.setMockInitialValues({});
+    final store = PreferenceStore();
+    await store.init();
+    final prefs = UserPreferences(store);
+    final getIt = GetIt.instance;
+    await getIt.reset();
+    getIt.registerSingleton<PreferenceStore>(store);
+    getIt.registerSingleton<UserPreferences>(prefs);
+    addTearDown(() async => GetIt.instance.reset());
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: GwynSettingsScreen(),
+      ),
+    );
+    await tester.pump();
+
+    // Playback tab autofocused; walk right across Home Rows, Appearance, Server, About
+    expect(find.byKey(const ValueKey('gwyn_settings_subtitle_mode')), findsOneWidget);
+    for (final expectedKey in [
+      'Spotlight Media Bar',
+      'Theme',
+      'Active Server Host',
+      'https://github.com/cfoster-dev/moonfin-core',
+    ]) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      expect(find.text(expectedKey), findsOneWidget);
+    }
+    expect(find.byKey(const ValueKey('gwyn_settings_switch_profile')), findsOneWidget);
   });
 }

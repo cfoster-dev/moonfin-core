@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
-import 'package:get_it/get_it.dart';
 import '../auth/repositories/session_repository.dart';
 import '../data/repositories/user_views_repository.dart';
 import '../preference/preference_constants.dart';
 import '../preference/user_preferences.dart';
 import '../ui/navigation/destinations.dart';
+import '../util/focus/dpad_keys.dart';
 import 'gwyn_build_info.dart';
 import 'gwyn_catalog_rules.dart';
 
@@ -88,6 +89,39 @@ class _GwynSettingsScreenState extends State<GwynSettingsScreen> {
     }
   }
 
+  ButtonStyle _gwynButtonStyle() {
+    return OutlinedButton.styleFrom(
+      foregroundColor: _green,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ).copyWith(
+      side: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.focused)) {
+          return const BorderSide(color: Colors.white, width: 2.5);
+        }
+        return const BorderSide(color: _green, width: 1.2);
+      }),
+      backgroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.focused)) {
+          return _green.withValues(alpha: 0.28);
+        }
+        return Colors.transparent;
+      }),
+    );
+  }
+
+  Widget _buildTabPill(int i) {
+    final selected = _sectionIndex == i;
+    return _GwynFocusablePill(
+      key: ValueKey('gwyn_settings_tab_${_sections[i]}'),
+      autofocus: i == 0,
+      selected: selected,
+      icon: _sectionIcons[i],
+      label: _sections[i],
+      onPressed: () => setState(() => _sectionIndex = i),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final profileName = _activeProfileName();
@@ -100,101 +134,102 @@ class _GwynSettingsScreenState extends State<GwynSettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Header + Profile Switcher
-              Row(
-                children: [
-                  const Text(
-                    'Gwyn Settings',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
+              FocusTraversalGroup(
+                child: Row(
+                  children: [
+                    const Text(
+                      'Gwyn Settings',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: _panel,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: _green, width: 1.5),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.person_rounded, color: _green, size: 16),
-                        const SizedBox(width: 6),
-                        Text(
-                          profileName,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                    const SizedBox(width: 16),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: _panel,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: _green, width: 1.5),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.person_rounded, color: _green, size: 16),
+                          const SizedBox(width: 6),
+                          Text(
+                            profileName,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  OutlinedButton.icon(
-                    key: const ValueKey('gwyn_settings_switch_profile'),
-                    onPressed: _switchProfile,
-                    icon: const Icon(Icons.swap_horiz_rounded, color: _green, size: 18),
-                    label: const Text('Switch Profile', style: TextStyle(color: _green)),
-                    style: OutlinedButton.styleFrom(side: const BorderSide(color: _green)),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.close_rounded, color: Colors.white70),
-                  ),
-                ],
+                    const SizedBox(width: 12),
+                    OutlinedButton.icon(
+                      key: const ValueKey('gwyn_settings_switch_profile'),
+                      onPressed: _switchProfile,
+                      icon: const Icon(Icons.swap_horiz_rounded, color: _green, size: 18),
+                      label: const Text('Switch Profile', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                      style: _gwynButtonStyle(),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      key: const ValueKey('gwyn_settings_close'),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.close_rounded, color: Colors.white),
+                      style: IconButton.styleFrom(
+                        backgroundColor: _panel,
+                      ).copyWith(
+                        side: WidgetStateProperty.resolveWith((states) {
+                          if (states.contains(WidgetState.focused)) {
+                            return const BorderSide(color: _green, width: 2.5);
+                          }
+                          return const BorderSide(color: Colors.white24);
+                        }),
+                        backgroundColor: WidgetStateProperty.resolveWith((states) {
+                          if (states.contains(WidgetState.focused)) {
+                            return _green.withValues(alpha: 0.28);
+                          }
+                          return _panel;
+                        }),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 18),
 
               // Section tabs
-              Wrap(
-                spacing: 10,
-                children: [
-                  for (var i = 0; i < _sections.length; i++)
-                    ChoiceChip(
-                      key: ValueKey('gwyn_settings_tab_${_sections[i]}'),
-                      label: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _sectionIcons[i],
-                            size: 18,
-                            color: _sectionIndex == i ? Colors.black : _green,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(_sections[i]),
-                        ],
-                      ),
-                      selected: _sectionIndex == i,
-                      selectedColor: _green,
-                      backgroundColor: _panel,
-                      labelStyle: TextStyle(
-                        color: _sectionIndex == i ? Colors.black : Colors.white,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      onSelected: (_) => setState(() => _sectionIndex = i),
-                    ),
-                ],
+              FocusTraversalGroup(
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (var i = 0; i < _sections.length; i++) _buildTabPill(i),
+                  ],
+                ),
               ),
               const SizedBox(height: 20),
 
               // Section body
               Expanded(
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: _panel,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.white12),
-                  ),
-                  child: SingleChildScrollView(
-                    child: _buildSectionBody(profileName),
+                child: FocusTraversalGroup(
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: _panel,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.white12),
+                    ),
+                    child: SingleChildScrollView(
+                      child: _buildSectionBody(profileName),
+                    ),
                   ),
                 ),
               ),
@@ -254,14 +289,15 @@ class _GwynSettingsScreenState extends State<GwynSettingsScreen> {
               'Subtitle Mode',
               subMode.name,
               trailing: OutlinedButton(
+                key: const ValueKey('gwyn_settings_subtitle_mode'),
                 onPressed: () {
                   final vals = SubtitleMode.values;
                   final next = vals[(vals.indexOf(subMode) + 1) % vals.length];
                   _prefs.set(UserPreferences.subtitleMode, next);
                   setState(() {});
                 },
-                style: OutlinedButton.styleFrom(side: const BorderSide(color: _green)),
-                child: Text(subMode.name.toUpperCase(), style: const TextStyle(color: _green)),
+                style: _gwynButtonStyle(),
+                child: Text(subMode.name.toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
               ),
             ),
             _rowTile(
@@ -326,13 +362,14 @@ class _GwynSettingsScreenState extends State<GwynSettingsScreen> {
           children: [
             _rowTile('Active Server Host', displayHost),
             _rowTile('Default Prefill', gwynServerPrefillUrl),
-            _rowTile('Connection', 'Active (Quick Connect)'),
+            _rowTile('Connection', 'Active'),
             const SizedBox(height: 8),
             OutlinedButton.icon(
+              key: const ValueKey('gwyn_settings_switch_server'),
               onPressed: _switchProfile,
               icon: const Icon(Icons.dns_rounded, color: _green, size: 18),
-              label: const Text('Switch / Reconnect Server', style: TextStyle(color: _green)),
-              style: OutlinedButton.styleFrom(side: const BorderSide(color: _green)),
+              label: const Text('Switch / Reconnect Server', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+              style: _gwynButtonStyle(),
             ),
           ],
         );
@@ -343,9 +380,97 @@ class _GwynSettingsScreenState extends State<GwynSettingsScreen> {
             _rowTile('Application', 'Gwyn'),
             _rowTile('Bundle Identifier', 'com.annwn.gwyn'),
             _rowTile('Version', _versionText),
+            _rowTile('Source Code', 'https://github.com/cfoster-dev/moonfin-core'),
             _rowTile('Profile', profileName),
           ],
         );
     }
+  }
+}
+
+class _GwynFocusablePill extends StatefulWidget {
+  final bool autofocus;
+  final bool selected;
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  const _GwynFocusablePill({
+    super.key,
+    required this.autofocus,
+    required this.selected,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  @override
+  State<_GwynFocusablePill> createState() => _GwynFocusablePillState();
+}
+
+class _GwynFocusablePillState extends State<_GwynFocusablePill> {
+  static const _panel = Color(0xFF131D1F);
+  static const _green = Color(0xFF34F5A5);
+
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = widget.selected
+        ? _green
+        : (_focused ? _green.withValues(alpha: 0.25) : _panel);
+    final fg = widget.selected ? Colors.black : Colors.white;
+    final iconColor = widget.selected ? Colors.black : _green;
+    final border = _focused
+        ? Border.all(color: Colors.white, width: 2.5)
+        : Border.all(color: widget.selected ? _green : Colors.white24, width: 1.2);
+
+    return Focus(
+      autofocus: widget.autofocus,
+      onFocusChange: (f) => setState(() => _focused = f),
+      onKeyEvent: (_, event) {
+        if (event is KeyDownEvent && event.logicalKey.isSelectKey) {
+          widget.onPressed();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: GestureDetector(
+        onTap: widget.onPressed,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(24),
+            border: border,
+            boxShadow: _focused
+                ? [
+                    BoxShadow(
+                      color: _green.withValues(alpha: 0.45),
+                      blurRadius: 12,
+                      spreadRadius: 1,
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(widget.icon, size: 18, color: iconColor),
+              const SizedBox(width: 8),
+              Text(
+                widget.label,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
