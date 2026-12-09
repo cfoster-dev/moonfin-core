@@ -1255,7 +1255,10 @@ class UserPreferences extends ChangeNotifier {
     _store.set(scoped(fullScreenRows), false);
     _store.set(
       scoped(homeRows),
-      HomeRowsSettings(allType: HomeRowKind.classic, allDetails: HomeRowDetails.none).encode(),
+      HomeRowsSettings.fromLegacy(_legacyHomeRowValues(scope))
+          .withLegacyStyle(HomeRowsStyle.v1)
+          .withAll(details: false)
+          .encode(),
     );
     _store.set(scoped(detailScreenStyle), DetailScreenStyle.modern);
     _store.set(scoped(mergeContinueWatchingNextUp), false);
