@@ -207,7 +207,7 @@ void main() {
         expect(restoredHome, isNotNull);
         expect(restoredHome!.single.items.map((e) => e.name), ['Baraka', 'Samsara']);
 
-        final folder = _makeFolder('f_trending', 'Trending Movies');
+        final folder = _makeFolder('f_trending', '80s Classics');
         await cacheStore.writeHub(
           serverId: 'srv-1',
           userId: 'chris',
@@ -244,7 +244,7 @@ void main() {
       );
       await _pumpRealIo(tester);
 
-      expect(find.text('Trending Movies'), findsWidgets);
+      expect(find.text('80s Classics'), findsWidgets);
       expect(find.textContaining('Failed to load'), findsNothing);
     },
   );
@@ -252,7 +252,7 @@ void main() {
   testWidgets(
     'R4 Test 2: Server returns empty rows for hub with cached rows -> rendered rows unchanged',
     (tester) async {
-      final folder = _makeFolder('f_trending', 'Trending Movies');
+      final folder = _makeFolder('f_trending', '80s Classics');
       await tester.runAsync(() async {
         await cacheStore.writeHub(
           serverId: 'srv-1',
@@ -303,7 +303,7 @@ void main() {
       );
       await _pumpRealIo(tester);
 
-      expect(find.text('Trending Movies'), findsWidgets);
+      expect(find.text('80s Classics'), findsWidgets);
       final persisted = await tester.runAsync(
         () => cacheStore.readHub(
           serverId: 'srv-1',
@@ -322,7 +322,7 @@ void main() {
       expect(gwynPassesRowCountGuard(lastGoodCount: 10, freshCount: 5), isTrue);
       expect(gwynPassesRowCountGuard(lastGoodCount: 5, freshCount: 0), isFalse);
 
-      final folder = _makeFolder('f_trending', 'Trending Movies');
+      final folder = _makeFolder('f_trending', '80s Classics');
       await tester.runAsync(
         () => cacheStore.writeHub(
           serverId: 'srv-1',
