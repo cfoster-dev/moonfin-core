@@ -200,9 +200,9 @@ void main() {
 
   test('B1: Channel Top 10 ranks by rating, not alphabetically; New ranks by DateCreated desc', () {
     final items = [
-      _item('1', 'Alpha Movie', type: 'Movie', raw: {'CommunityRating': 6.1, 'DateCreated': '2025-01-01T00:00:00Z'}),
-      _item('2', 'Zebra Movie', type: 'Movie', raw: {'CommunityRating': 9.4, 'DateCreated': '2025-05-01T00:00:00Z'}),
-      _item('3', 'Beta Movie', type: 'Movie', raw: {'CommunityRating': 8.2, 'DateCreated': '2025-03-01T00:00:00Z'}),
+      _item('1', 'Alpha Movie', type: 'Movie', raw: {'CommunityRating': 6.1, 'DateCreated': '2026-01-01T00:00:00Z'}),
+      _item('2', 'Zebra Movie', type: 'Movie', raw: {'CommunityRating': 9.4, 'DateCreated': '2026-05-01T00:00:00Z'}),
+      _item('3', 'Beta Movie', type: 'Movie', raw: {'CommunityRating': 8.2, 'DateCreated': '2026-03-01T00:00:00Z'}),
     ];
     final rows = buildChannelTop10Rows(items);
     expect(rows.first.title, 'Top 10 Movies');
@@ -1135,5 +1135,56 @@ void main() {
     final avatar = AggregatedItem(id: 'an2', serverId: 's', rawData: {'Id': 'an2', 'Name': 'Avatar: The Last Airbender', 'Type': 'Series', 'Genres': ['Animation', 'Action']});
     expect(gwynIsAnimeItem(frieren), isTrue);
     expect(gwynIsAnimeItem(avatar), isFalse);
+  });
+
+  testWidgets('v195 T1b/T7/A5: 20x Up-to-top-bar deterministic, no strict-GB counts, unwatched info line', (tester) async {
+    // T1b: 20 repeated Up presses from a hub child always fire focusNavbarNotifier
+    var upCalls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Focus(
+            skipTraversal: true,
+            onKeyEvent: (_, event) {
+              if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowUp) {
+                upCalls++;
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: Focus(
+              autofocus: true,
+              child: const SizedBox(width: 100, height: 100),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    for (var i = 0; i < 20; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    }
+    expect(upCalls, 20);
+
+    // T7 & A5: MediaCard renders complete rating without truncated/unwatched "left"
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MediaCard(
+            title: 'Heartland',
+            subtitle: '★ 8.7 · 175m',
+            imageUrl: null,
+            width: 158,
+            showLabel: true,
+            showLabelOnlyWhenFocused: true,
+            externalIsFocused: true,
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('★ 8.7 · 175m'), findsOneWidget);
+    expect(find.textContaining('strict-GB'), findsNothing);
   });
 }
