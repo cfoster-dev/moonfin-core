@@ -1128,7 +1128,7 @@ void main() {
     final duggee = AggregatedItem(id: 'k1', serverId: 's', rawData: {'Id': 'k1', 'Name': 'Hey Duggee', 'Type': 'Series', 'Genres': ['Kids'], 'OfficialRating': 'TV-Y'});
     final pgMovie = AggregatedItem(id: 'k2', serverId: 's', rawData: {'Id': 'k2', 'Name': 'PG Film', 'Type': 'Movie', 'Genres': ['Adventure'], 'OfficialRating': 'PG'});
     expect(gwynIsKidsItem(duggee), isTrue);
-    expect(gwynIsKidsItem(pgMovie), isFalse);
+    expect(gwynIsKidsItem(pgMovie), isTrue);
 
     // A3: anime excluded from Series, Western animation kept
     final frieren = AggregatedItem(id: 'an1', serverId: 's', rawData: {'Id': 'an1', 'Name': 'Frieren', 'Type': 'Series', 'Genres': ['Animation', 'Anime']});
@@ -1186,5 +1186,47 @@ void main() {
     await tester.pump();
     expect(find.text('★ 8.7 · 175m'), findsOneWidget);
     expect(find.textContaining('strict-GB'), findsNothing);
+  });
+
+  test('v196 C1/N1: Franchise collapse keeps distinct sequels separate, confines G/PG/TV-G/TV-PG', () {
+    // C1: Planet Earth + Planet Earth II -> 2; AoT + AoT Final Season -> 1; Dune + Dune Part Two -> 2
+    final pe1 = _item('pe1', 'Planet Earth', type: 'Series', raw: {'ProviderIds': {'Tmdb': '1044'}});
+    final pe2 = _item('pe2', 'Planet Earth II', type: 'Series', raw: {'ProviderIds': {'Tmdb': '68595'}});
+    final aot1 = _item('aot1', 'Attack on Titan', type: 'Series');
+    final aot2 = _item('aot2', 'Attack on Titan: The Final Season', type: 'Series');
+    final d1 = _item('d1', 'Dune', type: 'Movie', raw: {'ProviderIds': {'Tmdb': '438631'}});
+    final d2 = _item('d2', 'Dune: Part Two', type: 'Movie', raw: {'ProviderIds': {'Tmdb': '693134'}});
+    expect(gwynDedupeItemsCanonical([pe1, pe2]).length, 2);
+    expect(gwynDedupeItemsCanonical([aot1, aot2]).length, 1);
+    expect(gwynDedupeItemsCanonical([d1, d2]).length, 2);
+
+    // N1: G, PG, TV-G, TV-PG confined
+    for (final r in ['G', 'PG', 'TV-G', 'TV-PG', 'TV-Y', 'TV-Y7']) {
+      final item = _item('k_$r', 'Title $r', raw: {'OfficialRating': r});
+      expect(gwynIsKidsItem(item), isTrue);
+    }
+  });
+
+  testWidgets('v196 C5: Focused MediaCard wraps long title with zero maxLines cap', (tester) async {
+    const longTitle = 'Hello, I am a Witch and my Crush Wants me to Make a Love Potion';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MediaCard(
+            title: longTitle,
+            subtitle: '★ 8.1',
+            imageUrl: null,
+            width: 158,
+            showLabel: true,
+            showLabelOnlyWhenFocused: true,
+            externalIsFocused: true,
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final textWidget = tester.widget<Text>(find.text(longTitle));
+    expect(textWidget.maxLines, isNull);
   });
 }

@@ -789,7 +789,7 @@ class _ContentRows extends StatefulWidget {
 class _ContentRowsState extends State<_ContentRows>
     with WidgetsBindingObserver, WindowListener
     implements AudioOwnable {
-  static const double _kHomeRowLabelInset = 16.0;
+  static const double _kHomeRowLabelInset = 24.0;
   static const double _kHomeRowTrailingInset = 20.0;
   static const double _focusedRowExtraSpacing = 20.0;
   static const Duration _focusedRowSpacingDuration = Duration(
@@ -2535,11 +2535,6 @@ class _ContentRowsState extends State<_ContentRows>
       if (mins > 0) {
         parts.add('${mins}m left');
       }
-    } else if (runtime > 0 && pct <= 0) {
-      final totalMins = (runtime / 600000000).round();
-      if (totalMins > 0) {
-        parts.add('${totalMins}m');
-      }
     }
     return parts.join(' · ');
   }
@@ -3410,7 +3405,9 @@ class _ContentRowsState extends State<_ContentRows>
             row.rowType != HomeRowType.libraryTilesSmall &&
             !isGameHomeRow(row));
     final headerPaddingTop = homeRowHeaderTop(isRowsV2);
-    final headerPaddingBottom = (row.id == 'mdblist_watching_now') ? 12.0 : (isRowsV2 ? 1.0 : 8.0);
+    final headerPaddingBottom = (row.id == 'mdblist_watching_now')
+        ? 12.0
+        : (PlatformDetection.isTV ? 10.0 : (isRowsV2 ? 1.0 : 8.0));
     final titleHeight = 20.0 * metadataScale;
     final subtitleHeight = hasSubtitle ? ((row.id == 'mdblist_watching_now' ? 26.0 : 18.0) * metadataScale) : 0.0;
     final headerHeight = headerPaddingTop + headerPaddingBottom + titleHeight + subtitleHeight;
@@ -6369,7 +6366,11 @@ class _ContentRowsState extends State<_ContentRows>
           late final String? imageUrl;
           String? v2PosterUrl;
           final canUseExpandedV2Card =
-              isRowsV2 && v2Open > 0 && !row.isAudio && !isModernMyMediaStatic;
+              !PlatformDetection.isTV &&
+              isRowsV2 &&
+              v2Open > 0 &&
+              !row.isAudio &&
+              !isModernMyMediaStatic;
 
           if (isRowsV2) {
             if (isModernMyMediaStatic) {
@@ -6422,8 +6423,12 @@ class _ContentRowsState extends State<_ContentRows>
               useSeriesThumbs: useSeriesThumbs,
               requestScale: requestScale,
             );
-            ar = (PlatformDetection.isTV && image.aspectRatio <= 1.0) ? 2 / 3 : image.aspectRatio;
-            width = (PlatformDetection.isTV && image.aspectRatio <= 1.0) ? 158.0 : image.width;
+            ar = PlatformDetection.isTV
+                ? (2 / 3)
+                : (image.aspectRatio <= 1.0 ? 2 / 3 : image.aspectRatio);
+            width = PlatformDetection.isTV
+                ? 158.0
+                : (image.aspectRatio <= 1.0 ? 158.0 : image.width);
             imageUrl = image.url;
           }
 

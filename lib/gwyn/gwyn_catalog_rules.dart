@@ -335,26 +335,28 @@ String gwynStripDisplayTitle(String raw) {
   return s.isEmpty ? raw.trim() : s;
 }
 
-/// T4/A6: Normalize title to base franchise key, stripping season/sequel markers
-/// ("II", "III", "2", "Season 2", "The Final Season", "Part 2", ": Final Season", etc.).
+/// C1: Normalize title to base series key, stripping ONLY explicit season
+/// markers ("Season 2", "The Final Season", "Cour 2", ": Final Season", etc.).
+/// Distinct sequels ("Planet Earth II", "Dune Part Two") stay separate.
 String gwynFranchiseNormalizedName(String raw) {
   var s = gwynStripDisplayTitle(raw).toLowerCase();
   s = s.replaceAll(
     RegExp(
-      r'[:\-–—]\s*(?:the\s+)?(?:final\s+season|season\s+\d+|part\s+\d+|cour\s+\d+).*$',
+      r'[:\-–—]\s*(?:the\s+)?(?:final\s+season|\d+(?:st|nd|rd|th)\s+season|season\s+\d+|cour\s+\d+).*$',
     ),
     '',
   );
   s = s.replaceAll(
     RegExp(
-      r'\s+(?:the\s+)?(?:final\s+season|\d+(?:st|nd|rd|th)\s+season|season\s+\d+|part\s+\d+|cour\s+\d+|ii|iii|iv|v|\d+)\s*$',
+      r'\s+(?:the\s+)?(?:final\s+season|\d+(?:st|nd|rd|th)\s+season|season\s+\d+|cour\s+\d+)\s*$',
     ),
     '',
   );
   return s.replaceAll(RegExp(r'[^a-z0-9]+'), '');
 }
 
-/// T6: Exclude Kids genre (10762) and TV-Y / TV-Y7 certifications (G/PG kept).
+/// N1: Confine Kids genre (10762) and G / PG / TV-G / TV-PG / TV-Y / TV-Y7 certifications
+/// to the Kids genre selection only.
 bool gwynIsKidsItem(AggregatedItem item) {
   final genres = (item.rawData['Genres'] as List?)
           ?.map((e) => e.toString().trim().toLowerCase())
@@ -362,7 +364,13 @@ bool gwynIsKidsItem(AggregatedItem item) {
       const <String>[];
   if (genres.contains('kids') || genres.contains('children')) return true;
   final rating = (item.rawData['OfficialRating'] ?? '').toString().trim().toUpperCase();
-  return rating == 'TV-Y' || rating == 'TV-Y7' || rating == 'TV-Y7-FV';
+  return rating == 'G' ||
+      rating == 'PG' ||
+      rating == 'TV-G' ||
+      rating == 'TV-PG' ||
+      rating == 'TV-Y' ||
+      rating == 'TV-Y7' ||
+      rating == 'TV-Y7-FV';
 }
 
 /// A3: True when item carries the Anime genre/provenance (AniList/Kitsu/MAL),
@@ -375,19 +383,19 @@ bool gwynIsAnimeItem(AggregatedItem item) {
   return genres.contains('anime');
 }
 
-/// Canonical identity key for deduping merged catalogs (IMDb/TMDB/AniList or normalized franchise+type).
+/// Canonical identity key for deduping merged catalogs (IMDb/TMDB/series-season family).
 String gwynCanonicalItemKey(AggregatedItem item) {
   final pids = item.rawData['ProviderIds'];
   final t = (item.type ?? '').toLowerCase();
-  final normFranchise = gwynFranchiseNormalizedName(item.name);
-  if (t == 'series' && normFranchise.isNotEmpty) {
-    return 'series-franchise:$normFranchise';
-  }
   if (pids is Map) {
     final imdb = (pids['Imdb'] ?? pids['imdb'])?.toString().trim();
     if (imdb != null && imdb.isNotEmpty) return 'imdb:$imdb';
     final tmdb = (pids['Tmdb'] ?? pids['tmdb'])?.toString().trim();
     if (tmdb != null && tmdb.isNotEmpty) return 'tmdb:$t:$tmdb';
+  }
+  final normFranchise = gwynFranchiseNormalizedName(item.name);
+  if (t == 'series' && normFranchise.isNotEmpty) {
+    return 'series-franchise:$normFranchise';
   }
   if (normFranchise.isNotEmpty) return 'title:$t:$normFranchise';
   return 'id:${item.id}';

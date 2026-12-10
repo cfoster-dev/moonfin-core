@@ -1260,11 +1260,12 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        if (series.isNotEmpty) _buildPosterRow('Series', series),
-        if (movies.isNotEmpty) _buildPosterRow('Movies', movies),
+        final seenDetailKeys = <String>{};
+        if (series.isNotEmpty) _buildPosterRow('Series', series, seenRowKeys: seenDetailKeys),
+        if (movies.isNotEmpty) _buildPosterRow('Movies', movies, seenRowKeys: seenDetailKeys),
         for (final entry in byGenre.entries.take(6))
           if (entry.value.length >= gwynMinItemsFloor)
-            _buildPosterRow(entry.key, entry.value),
+            _buildPosterRow(entry.key, entry.value, seenRowKeys: seenDetailKeys),
       ],
     );
   }
@@ -1482,8 +1483,12 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
           _buildTileGrid(serverSubFolders, subtitle: 'Network'),
           const SizedBox(height: 16),
         ],
-        for (final row in extraRows) _buildPosterRow(row.title, row.items, inAnime: isAnimeHub),
-        for (final row in genericRows) _buildPosterRow(row.title, row.items, inAnime: isAnimeHub),
+        final isKidsInterior = topicName.trim().toLowerCase() == 'kids';
+        final seenDetailKeys = <String>{};
+        for (final row in extraRows)
+          _buildPosterRow(row.title, row.items, inAnime: isAnimeHub, allowKids: isKidsInterior, seenRowKeys: seenDetailKeys),
+        for (final row in genericRows)
+          _buildPosterRow(row.title, row.items, inAnime: isAnimeHub, allowKids: isKidsInterior, seenRowKeys: seenDetailKeys),
       ],
     );
   }
@@ -1603,9 +1608,25 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     String title,
     List<AggregatedItem> items, {
     bool inAnime = false,
+    bool allowKids = false,
+    Set<String>? seenRowKeys,
     VoidCallback? onHeaderTap,
   }) {
-    if (items.isEmpty) return const SizedBox.shrink();
+    var visibleItems = items
+        .where(
+          (item) =>
+              (allowKids || !gwynIsKidsItem(item)) &&
+              (inAnime || !gwynIsAnimeItem(item)),
+        )
+        .toList();
+    visibleItems = gwynDedupeItemsCanonical(visibleItems);
+    if (seenRowKeys != null) {
+      visibleItems = [
+        for (final item in visibleItems)
+          if (seenRowKeys.add(gwynCanonicalItemKey(item))) item,
+      ];
+    }
+    if (visibleItems.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1647,18 +1668,15 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
             ),
           ),
         SizedBox(
-          height: 304,
+          height: 326,
           child: ListView.separated(
             clipBehavior: Clip.none,
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+            padding: const EdgeInsets.only(left: 10, right: 10, top: 14, bottom: 12),
             scrollDirection: Axis.horizontal,
-            itemCount: items.length,
+            itemCount: visibleItems.length,
             separatorBuilder: (_, __) => const SizedBox(width: 14),
             itemBuilder: (context, idx) {
-              final item = items[idx];
-              if (gwynIsKidsItem(item) || (!inAnime && gwynIsAnimeItem(item))) {
-                return const SizedBox.shrink();
-              }
+              final item = visibleItems[idx];
               final url = _posterUrl(item);
               final badge = gwynTypeBadgeLabel(item, inAnimeHub: inAnime);
               final displayTitle = gwynStripDisplayTitle(item.name);
@@ -1720,12 +1738,14 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                       ),
                       const SizedBox(height: 6),
                       if (focused)
-                        SizedBox(
-                          width: 158,
-                          height: 36,
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: 158,
+                            maxWidth: 158,
+                            minHeight: 36,
+                          ),
                           child: Text(
                             displayTitle,
-                            maxLines: 2,
                             softWrap: true,
                             overflow: TextOverflow.visible,
                             style: const TextStyle(

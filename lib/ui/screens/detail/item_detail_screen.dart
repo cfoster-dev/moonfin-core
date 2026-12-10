@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 
+import '../../../gwyn/gwyn_catalog_rules.dart';
 import '../../theme/focus_foreground.dart';
 import '../../widgets/baked_gradient.dart';
 import '../../widgets/bounded_network_image.dart';
@@ -4262,7 +4263,7 @@ class _HeaderSection extends StatelessWidget {
           )
         else
           Text(
-            detailHeading(prefs, item),
+            gwynStripDisplayTitle(detailHeading(prefs, item)),
             style: Theme.of(context).textTheme.headlineLarge?.copyWith(
               color: AppColorScheme.accentTitles
                   ? AppColorScheme.accent
@@ -4271,8 +4272,10 @@ class _HeaderSection extends StatelessWidget {
               shadows: _textShadows,
               fontSize: isMobile ? 24 : null,
             ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+            maxLines: PlatformDetection.isTV ? null : 2,
+            overflow: PlatformDetection.isTV
+                ? TextOverflow.visible
+                : TextOverflow.ellipsis,
             textAlign: isMobile ? TextAlign.center : null,
           ),
         if (origSubtitle != null) ...[

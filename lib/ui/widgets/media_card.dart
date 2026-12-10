@@ -545,7 +545,7 @@ class _MediaCardState extends State<MediaCard> with FocusStateMixin {
                             width: cardWidth,
                             child: Text(
                               widget.title!,
-                              maxLines: 2,
+                              maxLines: null,
                               softWrap: true,
                               overflow: TextOverflow.visible,
                               style: titleStyle,
