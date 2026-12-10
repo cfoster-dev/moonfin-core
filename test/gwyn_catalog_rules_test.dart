@@ -1084,7 +1084,7 @@ void main() {
     expect(find.text(longTitle), findsOneWidget);
     final focusedText = tester.widget<Text>(find.text(longTitle));
     expect(focusedText.overflow, TextOverflow.visible);
-    expect(focusedText.maxLines, 2);
+    expect(focusedText.maxLines, isNull);
     expect(find.textContaining('★ ?'), findsNothing);
     expect(MediaCard.focusScale, greaterThanOrEqualTo(1.05));
 
@@ -1111,8 +1111,8 @@ void main() {
     final variants = [
       AggregatedItem(id: 'a1', serverId: 's', rawData: {'Id': 'a1', 'Name': 'Attack on Titan', 'Type': 'Series'}),
       AggregatedItem(id: 'a2', serverId: 's', rawData: {'Id': 'a2', 'Name': 'Attack on Titan: The Final Season', 'Type': 'Series'}),
-      AggregatedItem(id: 'o1', serverId: 's', rawData: {'Id': 'o1', 'Name': 'Overlord II', 'Type': 'Series'}),
-      AggregatedItem(id: 'o2', serverId: 's', rawData: {'Id': 'o2', 'Name': 'Overlord', 'Type': 'Series'}),
+      AggregatedItem(id: 'o1', serverId: 's', rawData: {'Id': 'o1', 'Name': 'Overlord II', 'Type': 'Series', 'ProviderIds': {'Tmdb': '63912'}}),
+      AggregatedItem(id: 'o2', serverId: 's', rawData: {'Id': 'o2', 'Name': 'Overlord', 'Type': 'Series', 'ProviderIds': {'Tmdb': '63912'}}),
     ];
     final collapsed = gwynDedupeItemsCanonical(variants);
     expect(collapsed.map((e) => e.name).toList(), ['Attack on Titan', 'Overlord']);
