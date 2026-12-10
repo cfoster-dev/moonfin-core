@@ -323,27 +323,110 @@ String gwynTypeBadgeLabel(AggregatedItem item, {bool inAnimeHub = false}) {
   return '';
 }
 
-/// Canonical identity key for deduping merged catalogs (IMDb/TMDB/AniList or normalized title+type).
+/// T2: Strip trailing year "(YYYY)" and country "(CA)/(US)/(UK)/(GB)/(JP)/(AU)" suffixes from display titles.
+String gwynStripDisplayTitle(String raw) {
+  var s = raw.trim();
+  final suffixPattern = RegExp(
+    r'(?:\s*\((?:19\d{2}|20\d{2}|[A-Z]{2})\))+\s*$',
+  );
+  while (suffixPattern.hasMatch(s)) {
+    s = s.replaceFirst(suffixPattern, '').trim();
+  }
+  return s.isEmpty ? raw.trim() : s;
+}
+
+/// T4/A6: Normalize title to base franchise key, stripping season/sequel markers
+/// ("II", "III", "2", "Season 2", "The Final Season", "Part 2", ": Final Season", etc.).
+String gwynFranchiseNormalizedName(String raw) {
+  var s = gwynStripDisplayTitle(raw).toLowerCase();
+  s = s.replaceAll(
+    RegExp(
+      r'[:\-–—]\s*(?:the\s+)?(?:final\s+season|season\s+\d+|part\s+\d+|cour\s+\d+).*$',
+    ),
+    '',
+  );
+  s = s.replaceAll(
+    RegExp(
+      r'\s+(?:the\s+)?(?:final\s+season|\d+(?:st|nd|rd|th)\s+season|season\s+\d+|part\s+\d+|cour\s+\d+|ii|iii|iv|v|\d+)\s*$',
+    ),
+    '',
+  );
+  return s.replaceAll(RegExp(r'[^a-z0-9]+'), '');
+}
+
+/// T6: Exclude Kids genre (10762) and TV-Y / TV-Y7 certifications (G/PG kept).
+bool gwynIsKidsItem(AggregatedItem item) {
+  final genres = (item.rawData['Genres'] as List?)
+          ?.map((e) => e.toString().trim().toLowerCase())
+          .toList() ??
+      const <String>[];
+  if (genres.contains('kids') || genres.contains('children')) return true;
+  final rating = (item.rawData['OfficialRating'] ?? '').toString().trim().toUpperCase();
+  return rating == 'TV-Y' || rating == 'TV-Y7' || rating == 'TV-Y7-FV';
+}
+
+/// A3: True when item carries the Anime genre/provenance (AniList/Kitsu/MAL),
+/// leaving Western animation (e.g. Avatar: The Last Airbender) false.
+bool gwynIsAnimeItem(AggregatedItem item) {
+  final genres = (item.rawData['Genres'] as List?)
+          ?.map((e) => e.toString().trim().toLowerCase())
+          .toList() ??
+      const <String>[];
+  return genres.contains('anime');
+}
+
+/// Canonical identity key for deduping merged catalogs (IMDb/TMDB/AniList or normalized franchise+type).
 String gwynCanonicalItemKey(AggregatedItem item) {
   final pids = item.rawData['ProviderIds'];
+  final t = (item.type ?? '').toLowerCase();
+  final normFranchise = gwynFranchiseNormalizedName(item.name);
+  if (t == 'series' && normFranchise.isNotEmpty) {
+    return 'series-franchise:$normFranchise';
+  }
   if (pids is Map) {
     final imdb = (pids['Imdb'] ?? pids['imdb'])?.toString().trim();
     if (imdb != null && imdb.isNotEmpty) return 'imdb:$imdb';
     final tmdb = (pids['Tmdb'] ?? pids['tmdb'])?.toString().trim();
-    if (tmdb != null && tmdb.isNotEmpty) return 'tmdb:${(item.type ?? '').toLowerCase()}:$tmdb';
+    if (tmdb != null && tmdb.isNotEmpty) return 'tmdb:$t:$tmdb';
   }
-  final normName = item.name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '');
-  final t = (item.type ?? '').toLowerCase();
-  if (normName.isNotEmpty) return 'title:$t:$normName';
+  if (normFranchise.isNotEmpty) return 'title:$t:$normFranchise';
   return 'id:${item.id}';
 }
 
 List<AggregatedItem> gwynDedupeItemsCanonical(Iterable<AggregatedItem> items) {
-  final seen = <String>{};
-  return [
-    for (final item in items)
-      if (seen.add(gwynCanonicalItemKey(item))) item,
-  ];
+  final byKey = <String, AggregatedItem>{};
+  final order = <String>[];
+  for (final item in items) {
+    final key = gwynCanonicalItemKey(item);
+    final existing = byKey[key];
+    if (existing == null) {
+      byKey[key] = item;
+      order.add(key);
+    } else if (gwynStripDisplayTitle(item.name).length <
+        gwynStripDisplayTitle(existing.name).length) {
+      // Prefer base entry without season/sequel suffix when both exist.
+      byKey[key] = item;
+    }
+  }
+  return [for (final k in order) byKey[k]!];
+}
+
+/// A6: Reorder items minimally so no two adjacent items share a franchise key.
+List<AggregatedItem> gwynPreventFranchiseAdjacency(List<AggregatedItem> items) {
+  if (items.length < 2) return items;
+  final pool = [...items];
+  final out = <AggregatedItem>[];
+  String? lastKey;
+  while (pool.isNotEmpty) {
+    var pickIdx = pool.indexWhere(
+      (it) => gwynFranchiseNormalizedName(it.name) != lastKey,
+    );
+    if (pickIdx < 0) pickIdx = 0;
+    final picked = pool.removeAt(pickIdx);
+    out.add(picked);
+    lastKey = gwynFranchiseNormalizedName(picked.name);
+  }
+  return out;
 }
 
 List<GwynTopicRow> gwynDedupeRowsAcrossScreen(List<GwynTopicRow> rows) {
@@ -395,10 +478,10 @@ List<AggregatedItem> gwynSortByPopularityOrRating(List<AggregatedItem> items) {
   return copy;
 }
 
-/// B1/C3: Real New ranking (DateCreated / PremiereDate desc -> Name).
+/// T5: Real New ranking (12-month floor >= 2025-12-10, DateCreated / PremiereDate desc -> Name).
 List<AggregatedItem> gwynSortByNew(List<AggregatedItem> items) {
-  final minRecentYear = DateTime.now().year - 1;
-  final pool = items.where((i) => _dateMeta(i).year >= minRecentYear).toList();
+  final cutoff = DateTime(2025, 12, 10);
+  final pool = items.where((i) => !_dateMeta(i).isBefore(cutoff)).toList();
   pool.sort((a, b) {
     final dCmp = _dateMeta(b).compareTo(_dateMeta(a));
     if (dCmp != 0) return dCmp;

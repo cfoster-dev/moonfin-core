@@ -112,143 +112,159 @@ class _GwynSettingsScreenState extends State<GwynSettingsScreen> {
 
   Widget _buildTabPill(int i) {
     final selected = _sectionIndex == i;
-    return _GwynFocusablePill(
-      key: ValueKey('gwyn_settings_tab_${_sections[i]}'),
-      autofocus: i == 0,
-      selected: selected,
-      icon: _sectionIcons[i],
-      label: _sections[i],
-      onPressed: () => setState(() => _sectionIndex = i),
+    return FocusTraversalOrder(
+      order: NumericFocusOrder(10.0 + i),
+      child: _GwynFocusablePill(
+        key: ValueKey('gwyn_settings_tab_${_sections[i]}'),
+        autofocus: i == 0,
+        selected: selected,
+        icon: _sectionIcons[i],
+        label: _sections[i],
+        onPressed: () => setState(() => _sectionIndex = i),
+      ),
     );
+  }
+
+  void _closeSettings() {
+    Navigator.of(context, rootNavigator: true).maybePop();
   }
 
   @override
   Widget build(BuildContext context) {
     final profileName = _activeProfileName();
-    return Scaffold(
-      backgroundColor: _bg,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(28, 22, 28, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header + Profile Switcher
-              FocusTraversalGroup(
-                child: Row(
-                  children: [
-                    const Flexible(
-                      child: Text(
-                        'Gwyn Settings',
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): _closeSettings,
+        const SingleActivator(LogicalKeyboardKey.goBack): _closeSettings,
+      },
+      child: Scaffold(
+        backgroundColor: _bg,
+        body: SafeArea(
+          child: FocusTraversalGroup(
+            policy: OrderedTraversalPolicy(),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(40, 22, 40, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Header + Profile Switcher
+                  Row(
+                    children: [
+                      const Flexible(
+                        child: Text(
+                          'Gwyn Settings',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: _panel,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: _green, width: 1.5),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.person_rounded, color: _green, size: 16),
-                          const SizedBox(width: 6),
-                          Text(
-                            profileName,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
+                      const SizedBox(width: 16),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: _panel,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: _green, width: 1.5),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.person_rounded, color: _green, size: 16),
+                            const SizedBox(width: 6),
+                            Text(
+                              profileName,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      FocusTraversalOrder(
+                        order: const NumericFocusOrder(1.0),
+                        child: OutlinedButton.icon(
+                          key: const ValueKey('gwyn_settings_switch_profile'),
+                          onPressed: _switchProfile,
+                          icon: const Icon(Icons.swap_horiz_rounded, color: _green, size: 18),
+                          label: const Text('Switch Profile', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                          style: _gwynButtonStyle(),
+                        ),
+                      ),
+                      const Spacer(),
+                      FocusTraversalOrder(
+                        order: const NumericFocusOrder(2.0),
+                        child: IconButton(
+                          key: const ValueKey('gwyn_settings_close'),
+                          onPressed: _closeSettings,
+                          icon: const Icon(Icons.close_rounded, color: Colors.white),
+                          style: IconButton.styleFrom(
+                            backgroundColor: _panel,
+                          ).copyWith(
+                            side: WidgetStateProperty.resolveWith((states) {
+                              if (states.contains(WidgetState.focused)) {
+                                return const BorderSide(color: _green, width: 2.5);
+                              }
+                              return const BorderSide(color: Colors.white24);
+                            }),
+                            backgroundColor: WidgetStateProperty.resolveWith((states) {
+                              if (states.contains(WidgetState.focused)) {
+                                return _green.withValues(alpha: 0.28);
+                              }
+                              return _panel;
+                            }),
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    OutlinedButton.icon(
-                      key: const ValueKey('gwyn_settings_switch_profile'),
-                      onPressed: _switchProfile,
-                      icon: const Icon(Icons.swap_horiz_rounded, color: _green, size: 18),
-                      label: const Text('Switch Profile', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                      style: _gwynButtonStyle(),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      key: const ValueKey('gwyn_settings_close'),
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const Icon(Icons.close_rounded, color: Colors.white),
-                      style: IconButton.styleFrom(
-                        backgroundColor: _panel,
-                      ).copyWith(
-                        side: WidgetStateProperty.resolveWith((states) {
-                          if (states.contains(WidgetState.focused)) {
-                            return const BorderSide(color: _green, width: 2.5);
-                          }
-                          return const BorderSide(color: Colors.white24);
-                        }),
-                        backgroundColor: WidgetStateProperty.resolveWith((states) {
-                          if (states.contains(WidgetState.focused)) {
-                            return _green.withValues(alpha: 0.28);
-                          }
-                          return _panel;
-                        }),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              // Section tabs (single horizontal row so arrowRight/arrowLeft walks all 5)
-              FocusTraversalGroup(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < _sections.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 10),
-                        _buildTabPill(i),
-                      ],
                     ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 20),
+                  const SizedBox(height: 18),
 
-              // Section body
-              Expanded(
-                child: FocusTraversalGroup(
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: _panel,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.white12),
-                    ),
-                    child: SingleChildScrollView(
-                      child: _buildSectionBody(profileName),
+                  // Section tabs (single horizontal row so arrowRight/arrowLeft walks all 5)
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < _sections.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 10),
+                          _buildTabPill(i),
+                        ],
+                      ],
                     ),
                   ),
-                ),
+                  const SizedBox(height: 20),
+
+                  // Section body
+                  Expanded(
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: _panel,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: Colors.white12),
+                      ),
+                      child: SingleChildScrollView(
+                        child: _buildSectionBody(profileName),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _rowTile(String label, String value, {Widget? trailing}) {
-    return Container(
+  Widget _rowTile(String label, String value, {Widget? trailing, double order = 30.0}) {
+    final rowContent = Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
@@ -280,6 +296,57 @@ class _GwynSettingsScreenState extends State<GwynSettingsScreen> {
               ),
             ),
         ],
+      ),
+    );
+    if (trailing != null) {
+      return FocusTraversalOrder(
+        order: NumericFocusOrder(order),
+        child: rowContent,
+      );
+    }
+    // Read-only info tiles remain focusable on TV so every tab's body is reachable.
+    return FocusTraversalOrder(
+      order: NumericFocusOrder(order),
+      child: Focus(
+        child: Builder(
+          builder: (ctx) {
+            final focused = Focus.of(ctx).hasFocus;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                color: focused ? _green.withValues(alpha: 0.14) : _bg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: focused ? _green : Colors.white10,
+                  width: focused ? 2.0 : 1.0,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      color: _green,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -432,15 +499,22 @@ class _GwynFocusablePillState extends State<_GwynFocusablePill> {
         ? Border.all(color: Colors.white, width: 2.5)
         : Border.all(color: widget.selected ? _green : Colors.white24, width: 1.2);
 
-    return Focus(
+    return FocusableActionDetector(
       autofocus: widget.autofocus,
       onFocusChange: (f) => setState(() => _focused = f),
-      onKeyEvent: (_, event) {
-        if (event is KeyDownEvent && event.logicalKey.isSelectKey) {
-          widget.onPressed();
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
+      shortcuts: const <ShortcutActivator, Intent>{
+        SingleActivator(LogicalKeyboardKey.select): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.gameButtonA): ActivateIntent(),
+      },
+      actions: <Type, Action<Intent>>{
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onPressed();
+            return null;
+          },
+        ),
       },
       child: GestureDetector(
         onTap: widget.onPressed,

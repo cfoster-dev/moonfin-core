@@ -542,10 +542,6 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       if (p != null) {
         return _client.imageApi.getPrimaryImageUrl(item.id, maxWidth: 360, tag: p);
       }
-      final t = tags['Thumb'] as String?;
-      if (t != null) {
-        return _client.imageApi.getThumbImageUrl(item.id, maxWidth: 480, tag: t);
-      }
     }
     return null;
   }
@@ -596,23 +592,33 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     final tabs = _tabsForHub(title);
     final safeTab = _selectedTab.clamp(0, tabs.length - 1);
 
-    final content = SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(top: widget.showNavigationChrome ? 76 : 16),
-        child: _loading
-            ? const Center(child: CircularProgressIndicator(color: _green))
-            : _error != null
-                ? Center(
-                    child: Text(
-                      'Failed to load $title: $_error',
-                      style: const TextStyle(color: Colors.white70),
-                    ),
-                  )
-                : _selectedServiceGroup != null
-                    ? _buildBritanniaServiceDetail(title, _selectedServiceGroup!)
-                    : _selectedSubId != null
-                        ? _buildSubfolderDetail(title)
-                        : _buildHubMain(title, tabs, safeTab),
+    final content = Focus(
+      skipTraversal: true,
+      onKeyEvent: (_, event) {
+        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowUp) {
+          NavigationLayout.focusNavbarNotifier.value?.call();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.only(top: widget.showNavigationChrome ? 76 : 16),
+          child: _loading
+              ? const Center(child: CircularProgressIndicator(color: _green))
+              : _error != null
+                  ? Center(
+                      child: Text(
+                        'Failed to load $title: $_error',
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    )
+                  : _selectedServiceGroup != null
+                      ? _buildBritanniaServiceDetail(title, _selectedServiceGroup!)
+                      : _selectedSubId != null
+                          ? _buildSubfolderDetail(title)
+                          : _buildHubMain(title, tabs, safeTab),
+        ),
       ),
     );
     final inInterior = _selectedServiceGroup != null || _selectedSubId != null;
@@ -653,7 +659,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
     return ListView(
       key: PageStorageKey('gwyn_hub_${widget.libraryId}'),
       controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(28, 8, 28, 36),
+      padding: const EdgeInsets.fromLTRB(56, 8, 56, 36),
       children: [
         // Hub header + Hulu-style pill tabs
         Row(
@@ -1226,22 +1232,32 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       }
     }
     return ListView(
-      padding: const EdgeInsets.fromLTRB(28, 8, 28, 36),
+      padding: const EdgeInsets.fromLTRB(56, 8, 56, 36),
       children: [
-        Row(
-          children: [
-            OutlinedButton.icon(
-              onPressed: _stepBackOneLevel,
-              icon: const Icon(Icons.arrow_back, color: _green, size: 18),
-              label: const Text('Back to Britannia', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-              style: _gwynBackButtonStyle(),
-            ),
-            const SizedBox(width: 16),
-            Text(
-              '${group.title} (${group.items.length} strict-GB)',
-              style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
-            ),
-          ],
+        Focus(
+          skipTraversal: true,
+          onKeyEvent: (_, event) {
+            if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowUp) {
+              NavigationLayout.focusNavbarNotifier.value?.call();
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
+          },
+          child: Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: _stepBackOneLevel,
+                icon: const Icon(Icons.arrow_back, color: _green, size: 18),
+                label: const Text('Back to Britannia', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                style: _gwynBackButtonStyle(),
+              ),
+              const SizedBox(width: 16),
+              Text(
+                group.title,
+                style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
         if (series.isNotEmpty) _buildPosterRow('Series', series),
@@ -1417,37 +1433,55 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
 
     return ListView(
       key: PageStorageKey('gwyn_sub_${sid}'),
-      padding: const EdgeInsets.fromLTRB(28, 8, 28, 36),
+      padding: const EdgeInsets.fromLTRB(56, 8, 56, 36),
       children: [
-        Row(
-          children: [
-            OutlinedButton.icon(
-              onPressed: _stepBackOneLevel,
-              icon: const Icon(Icons.arrow_back, color: _green, size: 18),
-              label: Text('Back to $hubTitle', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-              style: _gwynBackButtonStyle(),
-            ),
-            const SizedBox(width: 16),
-            Text(
-              topicName,
-              style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
-            ),
-            const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: _panel,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white24),
+        Focus(
+          skipTraversal: true,
+          onKeyEvent: (_, event) {
+            if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowUp) {
+              NavigationLayout.focusNavbarNotifier.value?.call();
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
+          },
+          child: Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: _stepBackOneLevel,
+                icon: const Icon(Icons.arrow_back, color: _green, size: 18),
+                label: Text('Back to $hubTitle', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                style: _gwynBackButtonStyle(),
               ),
-              child: const Text(
-                'Sort: Default',
-                style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  gwynStripDisplayTitle(topicName),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
+                ),
               ),
-            ),
-          ],
+              const SizedBox(width: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: _panel,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.white24),
+                ),
+                child: const Text(
+                  'Sort: Default',
+                  style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
+        if (isChannel && serverSubFolders.isNotEmpty) ...[
+          _buildTileGrid(serverSubFolders, subtitle: 'Network'),
+          const SizedBox(height: 16),
+        ],
         for (final row in extraRows) _buildPosterRow(row.title, row.items, inAnime: isAnimeHub),
         for (final row in genericRows) _buildPosterRow(row.title, row.items, inAnime: isAnimeHub),
       ],
@@ -1613,37 +1647,37 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
             ),
           ),
         SizedBox(
-          height: 286,
+          height: 304,
           child: ListView.separated(
             clipBehavior: Clip.none,
-            padding: const EdgeInsets.symmetric(vertical: 6),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
             scrollDirection: Axis.horizontal,
             itemCount: items.length,
             separatorBuilder: (_, __) => const SizedBox(width: 14),
             itemBuilder: (context, idx) {
               final item = items[idx];
+              if (gwynIsKidsItem(item) || (!inAnime && gwynIsAnimeItem(item))) {
+                return const SizedBox.shrink();
+              }
               final url = _posterUrl(item);
               final badge = gwynTypeBadgeLabel(item, inAnimeHub: inAnime);
+              final displayTitle = gwynStripDisplayTitle(item.name);
               return _GwynFocusableCard(
                 onTap: () => _openItem(item),
+                scaleOnFocus: true,
                 borderRadius: 10,
                 builder: (focused) => SizedBox(
-                  width: 152,
+                  width: 158,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: AnimatedScale(
-                          scale: focused ? 1.08 : 1.0,
-                          duration: const Duration(milliseconds: 120),
-                          child: Container(
+                      SizedBox(
+                        width: 158,
+                        height: 237,
+                        child: Container(
                           decoration: BoxDecoration(
                             color: _panel,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: focused ? _green : const Color(0x4434F5A5),
-                              width: focused ? 3.0 : 1.0,
-                            ),
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: Stack(
@@ -1654,11 +1688,11 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                                   imageUrl: url,
                                   fit: BoxFit.cover,
                                   fadeInDuration: Duration.zero,
-                                  placeholder: (_, __) => _posterPlaceholder(item.name),
-                                  errorWidget: (_, __, ___) => _posterPlaceholder(item.name),
+                                  placeholder: (_, __) => _posterPlaceholder(displayTitle),
+                                  errorWidget: (_, __, ___) => _posterPlaceholder(displayTitle),
                                 )
                               else
-                                _posterPlaceholder(item.name),
+                                _posterPlaceholder(displayTitle),
                               if (badge.isNotEmpty)
                                 Positioned(
                                   top: 6,
@@ -1683,23 +1717,27 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                             ],
                           ),
                         ),
-                        ),
                       ),
                       const SizedBox(height: 6),
                       if (focused)
-                        Text(
-                          item.name,
-                          maxLines: 2,
-                          softWrap: true,
-                          overflow: TextOverflow.visible,
-                          style: const TextStyle(
-                            color: _green,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                        SizedBox(
+                          width: 158,
+                          height: 36,
+                          child: Text(
+                            displayTitle,
+                            maxLines: 2,
+                            softWrap: true,
+                            overflow: TextOverflow.visible,
+                            style: const TextStyle(
+                              color: _green,
+                              fontSize: 12,
+                              height: 1.25,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         )
                       else
-                        const SizedBox(height: 34),
+                        const SizedBox(height: 36),
                     ],
                   ),
                 ),
@@ -1746,8 +1784,8 @@ class _GwynFocusableCardState extends State<_GwynFocusableCard> {
             if (Scrollable.maybeOf(context) != null) {
               Scrollable.ensureVisible(
                 context,
-                alignment: 0.3,
-                alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+                alignment: 0.08,
+                alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
                 duration: const Duration(milliseconds: 180),
                 curve: Curves.easeOutCubic,
               );
@@ -1765,31 +1803,14 @@ class _GwynFocusableCardState extends State<_GwynFocusableCard> {
       child: GestureDetector(
         onTap: widget.onTap,
         child: AnimatedScale(
-          scale: (widget.scaleOnFocus && _focused) ? 1.06 : 1.0,
+          scale: (widget.scaleOnFocus && _focused) ? 1.05 : 1.0,
           duration: const Duration(milliseconds: 120),
           curve: Curves.easeOut,
           child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(widget.borderRadius),
-              boxShadow: _focused
-                  ? [
-                      BoxShadow(
-                        color: _green.withValues(alpha: 0.65),
-                        blurRadius: 16,
-                        spreadRadius: 2,
-                      ),
-                      const BoxShadow(
-                        color: Color(0xCC000000),
-                        blurRadius: 4,
-                        spreadRadius: 1,
-                      ),
-                    ]
-                  : null,
-            ),
             foregroundDecoration: _focused
                 ? BoxDecoration(
                     borderRadius: BorderRadius.circular(widget.borderRadius),
-                    border: Border.all(color: _green, width: 3.5),
+                    border: Border.all(color: _green, width: 3.0),
                   )
                 : null,
             child: widget.builder(_focused),

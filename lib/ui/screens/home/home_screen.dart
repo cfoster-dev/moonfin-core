@@ -23,6 +23,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../../../data/models/aggregated_item.dart';
 import '../../../data/models/aggregated_library.dart';
+import '../../../gwyn/gwyn_catalog_rules.dart';
 import '../../../data/models/home_row.dart';
 import '../../../data/repositories/mdblist_repository.dart';
 import '../../../data/repositories/seerr_repository.dart';
@@ -2537,7 +2538,7 @@ class _ContentRowsState extends State<_ContentRows>
     } else if (runtime > 0 && pct <= 0) {
       final totalMins = (runtime / 600000000).round();
       if (totalMins > 0) {
-        parts.add('${totalMins}m left');
+        parts.add('${totalMins}m');
       }
     }
     return parts.join(' · ');
@@ -6154,16 +6155,19 @@ class _ContentRowsState extends State<_ContentRows>
     } else {
       for (final item in row.items) {
         final ar = aspectRatioForRowItem(item, row, rowImageType);
-        final height =
-            (ar > 1
-                ? posterSize.landscapeHeight.toDouble()
-                : posterSize.portraitHeight.toDouble()) *
-            platformScale;
+        final height = (PlatformDetection.isTV && ar <= 1.0)
+            ? 237.0
+            : (ar > 1
+                    ? posterSize.landscapeHeight.toDouble()
+                    : posterSize.portraitHeight.toDouble()) *
+                platformScale;
         if (height > maxImageHeight) maxImageHeight = height;
         final cardHeight =
             height + (_classicCardMetadataFor(row) * metadataScale);
         if (cardHeight > maxCardHeight) maxCardHeight = cardHeight;
-        if (firstCardWidth == 0) firstCardWidth = height * ar;
+        if (firstCardWidth == 0) {
+          firstCardWidth = (PlatformDetection.isTV && ar <= 1.0) ? 158.0 : height * ar;
+        }
       }
       maxCardHeight += _classicRowPadding(row, prefs);
     }
@@ -6418,8 +6422,8 @@ class _ContentRowsState extends State<_ContentRows>
               useSeriesThumbs: useSeriesThumbs,
               requestScale: requestScale,
             );
-            ar = image.aspectRatio;
-            width = image.width;
+            ar = (PlatformDetection.isTV && image.aspectRatio <= 1.0) ? 2 / 3 : image.aspectRatio;
+            width = (PlatformDetection.isTV && image.aspectRatio <= 1.0) ? 158.0 : image.width;
             imageUrl = image.url;
           }
 
@@ -6530,7 +6534,7 @@ class _ContentRowsState extends State<_ContentRows>
             cardSubtitle = item.name;
             cardSubtitleWidget = null;
           } else {
-            cardTitle = item.name;
+            cardTitle = gwynStripDisplayTitle(item.name);
             final showUserRatings = item.rawData['ShowUserRatings'] == true;
             final userRating = item.rawData['UserRating'] as String? ?? '';
             if (PlatformDetection.isTV) {

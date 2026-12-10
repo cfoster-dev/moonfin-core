@@ -575,7 +575,7 @@ class _MediaCardState extends State<MediaCard> with FocusStateMixin {
                     SizedBox(
                       height: subtitleLineHeight,
                       width: cardWidth,
-                      child: showMarquee
+                      child: (showMarquee && !widget.showLabelOnlyWhenFocused)
                           ? MarqueeText(
                               text: widget.subtitle!,
                               style: subtitleStyle,
@@ -583,7 +583,7 @@ class _MediaCardState extends State<MediaCard> with FocusStateMixin {
                           : Text(
                               widget.subtitle!,
                               maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              overflow: TextOverflow.visible,
                               style: subtitleStyle,
                             ),
                     ),
@@ -839,9 +839,9 @@ class _CardImage extends StatelessWidget {
     final borders = ThemeRegistry.active.borders;
     final showGlow =
         showBorder &&
-        (PlatformDetection.isTV ||
-            (borders.focusGlow.isNotEmpty &&
-                (!suppressFocusGlow || AppColorScheme.cardFocusGlow)));
+        !PlatformDetection.isTV &&
+        (borders.focusGlow.isNotEmpty &&
+            (!suppressFocusGlow || AppColorScheme.cardFocusGlow));
     final seerrStyle = SeerrMediaStatus.hasDot(seerrStatus)
         ? seerrBadgeStyle()
         : null;

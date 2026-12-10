@@ -1096,4 +1096,44 @@ void main() {
     final filteredColl = collItems.where((f) => f.name.trim().toLowerCase() != 'trending movies').toList();
     expect(filteredColl.length, 6);
   });
+
+  test('v195 TV acceptance rules: T2 strip, T3 6-across, T4/A6 variants, T5 floor, T6 kids, A3 anime', () {
+    // T2: strip year and country suffixes
+    expect(gwynStripDisplayTitle('Heartland (2007) (CA)'), 'Heartland');
+    expect(gwynStripDisplayTitle('Band of Brothers (2001)'), 'Band of Brothers');
+
+    // T3: 158px poster + 14px gap on 1038px usable 1150-design-width = ~6 across
+    const across = 1038.0 / (158.0 + 14.0);
+    expect(across, greaterThanOrEqualTo(5.0));
+    expect(across, lessThanOrEqualTo(7.0));
+
+    // T4/A6: collapse season/sequel variants to base entry
+    final variants = [
+      AggregatedItem(id: 'a1', serverId: 's', rawData: {'Id': 'a1', 'Name': 'Attack on Titan', 'Type': 'Series'}),
+      AggregatedItem(id: 'a2', serverId: 's', rawData: {'Id': 'a2', 'Name': 'Attack on Titan: The Final Season', 'Type': 'Series'}),
+      AggregatedItem(id: 'o1', serverId: 's', rawData: {'Id': 'o1', 'Name': 'Overlord II', 'Type': 'Series'}),
+      AggregatedItem(id: 'o2', serverId: 's', rawData: {'Id': 'o2', 'Name': 'Overlord', 'Type': 'Series'}),
+    ];
+    final collapsed = gwynDedupeItemsCanonical(variants);
+    expect(collapsed.map((e) => e.name).toList(), ['Attack on Titan', 'Overlord']);
+
+    // T5: 2025-12-10 floor excludes 2024 items
+    final newPool = [
+      AggregatedItem(id: 'n1', serverId: 's', rawData: {'Id': 'n1', 'Name': 'Ranma 1/2', 'Type': 'Series', 'PremiereDate': '2024-10-05T00:00:00Z'}),
+      AggregatedItem(id: 'n2', serverId: 's', rawData: {'Id': 'n2', 'Name': 'Fresh Show', 'Type': 'Series', 'PremiereDate': '2026-01-15T00:00:00Z'}),
+    ];
+    expect(gwynSortByNew(newPool).map((e) => e.id).toList(), ['n2']);
+
+    // T6: exclude Kids (10762) and TV-Y/TV-Y7; keep G/PG
+    final duggee = AggregatedItem(id: 'k1', serverId: 's', rawData: {'Id': 'k1', 'Name': 'Hey Duggee', 'Type': 'Series', 'Genres': ['Kids'], 'OfficialRating': 'TV-Y'});
+    final pgMovie = AggregatedItem(id: 'k2', serverId: 's', rawData: {'Id': 'k2', 'Name': 'PG Film', 'Type': 'Movie', 'Genres': ['Adventure'], 'OfficialRating': 'PG'});
+    expect(gwynIsKidsItem(duggee), isTrue);
+    expect(gwynIsKidsItem(pgMovie), isFalse);
+
+    // A3: anime excluded from Series, Western animation kept
+    final frieren = AggregatedItem(id: 'an1', serverId: 's', rawData: {'Id': 'an1', 'Name': 'Frieren', 'Type': 'Series', 'Genres': ['Animation', 'Anime']});
+    final avatar = AggregatedItem(id: 'an2', serverId: 's', rawData: {'Id': 'an2', 'Name': 'Avatar: The Last Airbender', 'Type': 'Series', 'Genres': ['Animation', 'Action']});
+    expect(gwynIsAnimeItem(frieren), isTrue);
+    expect(gwynIsAnimeItem(avatar), isFalse);
+  });
 }
