@@ -94,7 +94,9 @@ class _OfflineBannerState extends ConsumerState<OfflineBanner>
     if (_entrance.status == AnimationStatus.dismissed) {
       _entrance.forward();
     }
-    _autoDismissTimer ??= Timer(_autoDismissDuration, _dismiss);
+    if (!isTv) {
+      _autoDismissTimer ??= Timer(_autoDismissDuration, _dismiss);
+    }
 
     final isServerUnavailable = isOnline && !serverReachable;
     final tint = isServerUnavailable

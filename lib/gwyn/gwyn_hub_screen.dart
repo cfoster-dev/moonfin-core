@@ -723,16 +723,31 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
           _buildBritanniaBody(tabs[safeTab]),
         ],
 
-        // Anime Hub: Spotlight / Genres / Decades + Anime Genre Artwork Tiles + ANIME·MOVIE / ANIME·SERIES separation
+        // Anime Hub: Spotlight (rows only) / Genres (37 pills A-Z) / Decades (decade rows only)
         if (isAnime) ...[
-          _buildAnimeGenreTiles(),
-          const SizedBox(height: 18),
+          if (tabs[safeTab] == 'Genres') ...[
+            _buildAnimeGenreTiles(),
+            const SizedBox(height: 18),
+          ],
           _buildAnimeTabRows(tabs[safeTab]),
         ],
 
-        // Collections Hub: boxset / collection tiles
+        // Collections Hub: boxset / collection tiles (exclude generic pseudo-collections)
         if (isCollections)
-          _buildTileGrid(_topFolders, subtitle: 'Collection'),
+          _buildTileGrid(
+            _topFolders.where((f) {
+              final fn = f.name.trim().toLowerCase();
+              return fn != 'trending movies' &&
+                  fn != 'new movies' &&
+                  fn != 'popular movies' &&
+                  fn != 'top rated movies' &&
+                  fn != 'trending series' &&
+                  fn != 'new series' &&
+                  fn != 'popular series' &&
+                  fn != 'top rated series';
+            }).toList(),
+            subtitle: 'Collection',
+          ),
 
         // Movies / Series Hubs: Spotlight / Genres / Decades / Browse
         if (!isChannels && !isDocs && !isAwen && !isBrit && !isAnime && !isCollections)
@@ -1107,7 +1122,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                     ),
                   ),
                   child: Text(
-                    '${entry.canonicalName} (${entry.count >= 50 ? '50+' : entry.count})',
+                    entry.canonicalName,
                     style: TextStyle(
                       color: focused ? _green : Colors.white,
                       fontWeight: FontWeight.w700,
@@ -1598,13 +1613,13 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
             ),
           ),
         SizedBox(
-          height: 256,
+          height: 286,
           child: ListView.separated(
             clipBehavior: Clip.none,
             padding: const EdgeInsets.symmetric(vertical: 6),
             scrollDirection: Axis.horizontal,
             itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            separatorBuilder: (_, __) => const SizedBox(width: 14),
             itemBuilder: (context, idx) {
               final item = items[idx];
               final url = _posterUrl(item);
@@ -1613,12 +1628,15 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                 onTap: () => _openItem(item),
                 borderRadius: 10,
                 builder: (focused) => SizedBox(
-                  width: 124,
+                  width: 152,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: Container(
+                        child: AnimatedScale(
+                          scale: focused ? 1.08 : 1.0,
+                          duration: const Duration(milliseconds: 120),
+                          child: Container(
                           decoration: BoxDecoration(
                             color: _panel,
                             borderRadius: BorderRadius.circular(10),
@@ -1665,18 +1683,23 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                             ],
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        item.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: focused ? _green : Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
                         ),
                       ),
+                      const SizedBox(height: 6),
+                      if (focused)
+                        Text(
+                          item.name,
+                          maxLines: 2,
+                          softWrap: true,
+                          overflow: TextOverflow.visible,
+                          style: const TextStyle(
+                            color: _green,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        )
+                      else
+                        const SizedBox(height: 34),
                     ],
                   ),
                 ),

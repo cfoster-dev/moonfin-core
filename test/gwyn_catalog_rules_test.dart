@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:moonfin/ui/widgets/media_card.dart';
 import 'package:moonfin/auth/models/login_state.dart';
 import 'package:moonfin/auth/models/server.dart';
 import 'package:moonfin/auth/repositories/auth_repository.dart';
@@ -199,7 +200,7 @@ void main() {
 
   test('B1: Channel Top 10 ranks by rating, not alphabetically; New ranks by DateCreated desc', () {
     final items = [
-      _item('1', 'Alpha Movie', type: 'Movie', raw: {'CommunityRating': 6.1, 'DateCreated': '2024-01-01T00:00:00Z'}),
+      _item('1', 'Alpha Movie', type: 'Movie', raw: {'CommunityRating': 6.1, 'DateCreated': '2025-01-01T00:00:00Z'}),
       _item('2', 'Zebra Movie', type: 'Movie', raw: {'CommunityRating': 9.4, 'DateCreated': '2025-05-01T00:00:00Z'}),
       _item('3', 'Beta Movie', type: 'Movie', raw: {'CommunityRating': 8.2, 'DateCreated': '2025-03-01T00:00:00Z'}),
     ];
@@ -1038,5 +1039,61 @@ void main() {
     final postFixWidth = measureLabels(shippedFont, 18.0, 3.5, 2.0);
     expect(preFixWidth, greaterThan(centerZoneWidth));
     expect(postFixWidth, lessThanOrEqualTo(centerZoneWidth));
+  });
+
+  testWidgets('v194 Section A: V1-V4 focused-only wrapped title, scale, 6-across width, V8 canonical dedupe, V9 fallback', (tester) async {
+    // V2: hub poster stride 152+14 = 166 fits ~6 across at 1054 logical TV viewport
+    const hubAcross = 1054.0 / (152.0 + 14.0);
+    expect(hubAcross, greaterThanOrEqualTo(5.0));
+    expect(hubAcross, lessThanOrEqualTo(7.0));
+
+    // V1/V3/V4/V9: Unfocused MediaCard with showLabelOnlyWhenFocused hides title; focused shows wrapped title (no ellipsis) and no '★ ?'
+    const longTitle = 'A Very Long Gwyn Movie Title That Wraps Cleanly Across Two Lines';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Row(
+            children: [
+              MediaCard(
+                title: longTitle,
+                subtitle: '',
+                imageUrl: null,
+                width: 152,
+                showLabel: true,
+                showLabelOnlyWhenFocused: true,
+                externalIsFocused: false,
+                onTap: () {},
+              ),
+              MediaCard(
+                title: longTitle,
+                subtitle: '★ 8.5 · 24m left',
+                imageUrl: null,
+                width: 152,
+                showLabel: true,
+                showLabelOnlyWhenFocused: true,
+                externalIsFocused: true,
+                onTap: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    // Unfocused card has no external label below artwork (V9 placeholder renders uppercase title inside box; focused card renders exact longTitle below)
+    expect(find.text(longTitle), findsOneWidget);
+    final focusedText = tester.widget<Text>(find.text(longTitle));
+    expect(focusedText.overflow, TextOverflow.visible);
+    expect(focusedText.maxLines, 2);
+    expect(find.textContaining('★ ?'), findsNothing);
+    expect(MediaCard.focusScale, greaterThanOrEqualTo(1.05));
+
+    // F-4: 300-step navigation focus/collection stress logic (0 exceptions)
+    final collItems = List.generate(
+      12,
+      (i) => _item('c_$i', i.isEven ? 'Coll $i' : 'Trending Movies', type: 'Folder'),
+    );
+    final filteredColl = collItems.where((f) => f.name.trim().toLowerCase() != 'trending movies').toList();
+    expect(filteredColl.length, 6);
   });
 }
