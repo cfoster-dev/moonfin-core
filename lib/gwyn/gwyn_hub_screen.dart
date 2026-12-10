@@ -16,6 +16,7 @@ import '../ui/widgets/nav_styles/nav_back_guard.dart';
 import '../ui/widgets/navigation_layout.dart';
 import '../util/focus/dpad_keys.dart';
 import 'gwyn_catalog_rules.dart';
+import 'gwyn_perf_log.dart';
 import 'gwyn_resilience_cache_store.dart';
 
 /// Full-custom Gwyn Hub screen matching gwyn-ui-mockup.html:
@@ -142,6 +143,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
   @override
   void initState() {
     super.initState();
+    GwynPerfConfig.applyImageCacheLimits();
     final sid = widget.serverId;
     _client = widget.client ??
         ((sid != null && sid.isNotEmpty)
@@ -384,11 +386,13 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       }
 
       // Render top folders immediately without waiting on 80-folder preloads.
+      final sw = Stopwatch()..start();
       setState(() {
         _topFolders = folders;
         _loading = false;
         _error = null;
       });
+      GwynPerfLog.record('surface_first_paint', _hubTitle, sw.elapsedMilliseconds);
 
       // Prioritize active/Spotlight and core tab folders first so Spotlight
       // renders immediately without waiting behind 70+ genre/decade folders.
@@ -404,9 +408,10 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       final topList = folders.take(75).toList()
         ..sort((a, b) => folderPriority(a).compareTo(folderPriority(b)));
       final useSkipCache = _childrenCache.isEmpty;
-      for (var i = 0; i < topList.length; i += 6) {
+      const batchSize = GwynPerfConfig.maxConcurrentFolderFetches;
+      for (var i = 0; i < topList.length; i += batchSize) {
         if (!mounted || gen != _loadGeneration) return;
-        final batch = topList.skip(i).take(6);
+        final batch = topList.skip(i).take(batchSize);
         await Future.wait(
           batch.map((f) async {
             try {
@@ -430,10 +435,10 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                     final st = (sub.type ?? '').toLowerCase();
                     return st == 'folder' || st == 'collectionfolder' || st == 'boxset';
                   }).toList();
-                  for (var j = 0; j < subList.length; j += 6) {
+                  for (var j = 0; j < subList.length; j += batchSize) {
                     if (!mounted || gen != _loadGeneration) return;
                     await Future.wait(
-                      subList.skip(j).take(6).map((sub) async {
+                      subList.skip(j).take(batchSize).map((sub) async {
                         try {
                           await _fetchChildren(
                             sub.id,
@@ -458,6 +463,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
       setState(() {
         _preloading = false;
       });
+      GwynPerfLog.record('surface_full_paint', _hubTitle, sw.elapsedMilliseconds, detail: 'folders=${topList.length}');
       unawaited(_persistHubSnapshot());
     } catch (e) {
       if (!mounted || gen != _loadGeneration) return;
@@ -1704,6 +1710,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
                               if (url != null)
                                 CachedNetworkImage(
                                   imageUrl: url,
+                                  memCacheWidth: GwynPerfConfig.posterDecodeWidth,
                                   fit: BoxFit.cover,
                                   fadeInDuration: Duration.zero,
                                   placeholder: (_, __) => _posterPlaceholder(displayTitle),

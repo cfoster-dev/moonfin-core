@@ -41,6 +41,7 @@ import 'package:moonfin/data/services/synced_fields.dart';
 import 'package:moonfin/ui/mixins/focus_state_mixin.dart';
 import 'package:moonfin/gwyn/gwyn_build_info.dart';
 import 'package:moonfin/gwyn/gwyn_catalog_rules.dart';
+import 'package:moonfin/gwyn/gwyn_perf_log.dart';
 import 'package:moonfin/gwyn/gwyn_settings_screen.dart';
 
 AggregatedItem _item(
@@ -1228,5 +1229,15 @@ void main() {
     await tester.pump();
     final textWidget = tester.widget<Text>(find.text(longTitle));
     expect(textWidget.maxLines, isNull);
+  });
+
+  test('v197 E1/E2: GwynPerfConfig parameters and GwynPerfLog instrumentation', () {
+    expect(GwynPerfConfig.maxConcurrentFolderFetches, 4);
+    expect(GwynPerfConfig.posterDecodeWidth, 316);
+    expect(GwynPerfConfig.imageCacheMaxBytes, 150 * 1024 * 1024);
+    expect(GwynPerfConfig.focusDwellPrefetchDelay.inMilliseconds, 220);
+    GwynPerfLog.clear();
+    GwynPerfLog.record('surface_first_paint', 'Movies', 12);
+    expect(GwynPerfLog.events.last.toString(), 'GWYN_PERF|surface_first_paint|Movies|ms=12');
   });
 }
