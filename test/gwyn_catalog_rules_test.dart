@@ -1236,8 +1236,19 @@ void main() {
     expect(GwynPerfConfig.posterDecodeWidth, 316);
     expect(GwynPerfConfig.imageCacheMaxBytes, 150 * 1024 * 1024);
     expect(GwynPerfConfig.focusDwellPrefetchDelay.inMilliseconds, 220);
+    expect(GwynPerfConfig.initialPlaybackBufferSeconds, 4);
+    expect(GwynPerfConfig.startupMaxPreferredBitrateMbps, 25);
     GwynPerfLog.clear();
     GwynPerfLog.record('surface_first_paint', 'Movies', 12);
     expect(GwynPerfLog.events.last.toString(), 'GWYN_PERF|surface_first_paint|Movies|ms=12');
+  });
+
+  test('v198 2b: Sports exclusion filters sports genres and leagues, keeps narrative dramas', () {
+    final wwe = _item('sp1', 'WWE Monday Night Raw', type: 'Series', raw: {'Genres': ['Reality']});
+    final nfl = _item('sp2', 'Sunday Night Football', type: 'Series', raw: {'Genres': ['Sport']});
+    final rocky = _item('sp3', 'Rocky', type: 'Movie', raw: {'Genres': ['Drama']});
+    expect(gwynIsSportsItem(wwe), isTrue);
+    expect(gwynIsSportsItem(nfl), isTrue);
+    expect(gwynIsSportsItem(rocky), isFalse);
   });
 }

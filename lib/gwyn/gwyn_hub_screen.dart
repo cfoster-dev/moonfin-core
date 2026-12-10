@@ -1622,7 +1622,8 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
         .where(
           (item) =>
               (allowKids || !gwynIsKidsItem(item)) &&
-              (inAnime || !gwynIsAnimeItem(item)),
+              (inAnime || !gwynIsAnimeItem(item)) &&
+              !gwynIsSportsItem(item),
         )
         .toList();
     visibleItems = gwynDedupeItemsCanonical(visibleItems);

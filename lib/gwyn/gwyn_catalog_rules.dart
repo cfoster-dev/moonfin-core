@@ -383,6 +383,42 @@ bool gwynIsAnimeItem(AggregatedItem item) {
   return genres.contains('anime');
 }
 
+/// 2b Sports Exclusion: exclude sports genres, leagues, wrestling, live/event sports, and sports talk.
+const Set<String> gwynSportsGenres = {
+  'sport',
+  'sports',
+  'wrestling',
+  'football',
+  'soccer',
+  'boxing',
+  'ufc',
+  'mma',
+  'racing',
+  'motorsport',
+  'basketball',
+  'baseball',
+  'hockey',
+  'tennis',
+  'golf',
+  'cricket',
+  'rugby',
+  'olympics',
+};
+
+final RegExp gwynSportsTitlePattern = RegExp(
+  r'\b(wwe|aew|ufc|nfl|nba|mlb|nhl|mls|ncaa|fifa|uefa|premier league|champions league|la liga|bundesliga|serie a|formula 1|f1|nascar|motogp|indycar|wrestlemania|summerslam|royal rumble|smackdown|monday night raw|sportscenter|sportsnight|first take|undisputed|espn|fox sports|match of the day)\b',
+  caseSensitive: false,
+);
+
+bool gwynIsSportsItem(AggregatedItem item) {
+  final genres = (item.rawData['Genres'] as List?)
+          ?.map((e) => e.toString().trim().toLowerCase())
+          .toList() ??
+      const <String>[];
+  if (genres.any(gwynSportsGenres.contains)) return true;
+  return gwynSportsTitlePattern.hasMatch(item.name);
+}
+
 /// Canonical identity key for deduping merged catalogs (IMDb/TMDB/series-season family).
 String gwynCanonicalItemKey(AggregatedItem item) {
   final pids = item.rawData['ProviderIds'];

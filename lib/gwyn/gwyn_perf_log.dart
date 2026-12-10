@@ -29,6 +29,14 @@ class GwynPerfConfig {
   static const Duration detailMemoryCacheTtl = Duration(minutes: 30);
   static const int detailMemoryCacheMaxEntries = 120;
 
+  /// L1/L4: Cached-first ranking bonus & moderate-bitrate startup preference (25 Mbps).
+  /// Prefers TorBox-cached 1080p/moderate-bitrate streams for <=2s start; 4K/remux when cached.
+  static const int cachedStreamRankBonus = 1000;
+  static const int startupMaxPreferredBitrateMbps = 25;
+
+  /// L4(b): Initial playback buffer target (4s) for fast start while preserving <=2s seek resume.
+  static const int initialPlaybackBufferSeconds = 4;
+
   static bool _imageCacheApplied = false;
 
   static void applyImageCacheLimits() {
