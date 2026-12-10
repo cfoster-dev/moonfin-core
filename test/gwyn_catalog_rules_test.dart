@@ -898,6 +898,8 @@ void main() {
 
     // Playback tab autofocused; walk right across Home Rows, Appearance, Server, About
     expect(find.byKey(const ValueKey('gwyn_settings_subtitle_mode')), findsOneWidget);
+    expect(find.byKey(const ValueKey('gwyn_settings_subtitle_lang')), findsOneWidget);
+    expect(find.byKey(const ValueKey('gwyn_settings_subtitle_size')), findsOneWidget);
     for (final expectedKey in [
       'Spotlight Media Bar',
       'Theme',
@@ -1250,5 +1252,12 @@ void main() {
     expect(gwynIsSportsItem(wwe), isTrue);
     expect(gwynIsSportsItem(nfl), isTrue);
     expect(gwynIsSportsItem(rocky), isFalse);
+  });
+
+  test('v199 D10/D25: gwynPlainEnglishError hides raw technical exceptions', () {
+    final netErr = gwynPlainEnglishError('SocketException: Failed host lookup');
+    final streamErr = gwynPlainEnglishError('Exception: No playable streams');
+    expect(netErr.toLowerCase().contains('socketexception'), isFalse);
+    expect(streamErr.toLowerCase().contains('no playable streams'), isTrue);
   });
 }

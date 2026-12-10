@@ -475,7 +475,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
         });
       } else {
         setState(() {
-          _error = e.toString();
+          _error = gwynPlainEnglishError(e);
           _loading = false;
         });
       }

@@ -355,14 +355,23 @@ class _GwynSettingsScreenState extends State<GwynSettingsScreen> {
     switch (_sectionIndex) {
       case 0: // Playback
         final subMode = _prefs.get(UserPreferences.subtitleMode);
+        final subLang = _prefs.get(UserPreferences.defaultSubtitleLanguage);
+        final subSize = _prefs.get(UserPreferences.subtitlesTextSize);
         final hwDec = _prefs.get(UserPreferences.hardwareDecoding);
+        final langLabel = subLang.isEmpty ? 'AUTO' : subLang.toUpperCase();
+        final sizeLabel = switch (subSize.round()) {
+          <= 16 => 'SMALL (16)',
+          <= 20 => 'MEDIUM (20)',
+          <= 26 => 'LARGE (26)',
+          _ => 'XL (32)',
+        };
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _rowTile(
               'Subtitle Mode',
               subMode.name,
-              trailing: OutlinedButton(
+              trailing: OutlinedButton.icon(
                 key: const ValueKey('gwyn_settings_subtitle_mode'),
                 onPressed: () {
                   final vals = SubtitleMode.values;
@@ -370,13 +379,42 @@ class _GwynSettingsScreenState extends State<GwynSettingsScreen> {
                   _prefs.set(UserPreferences.subtitleMode, next);
                   setState(() {});
                 },
+                icon: const Icon(Icons.subtitles_rounded, color: _green, size: 18),
+                label: Text(subMode.name.toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                 style: _gwynButtonStyle(),
-                child: Text(subMode.name.toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
               ),
             ),
             _rowTile(
               'Preferred Subtitle Language',
-              'English (eng)',
+              langLabel,
+              trailing: OutlinedButton.icon(
+                key: const ValueKey('gwyn_settings_subtitle_lang'),
+                onPressed: () {
+                  final next = subLang == 'eng' ? '' : 'eng';
+                  _prefs.set(UserPreferences.defaultSubtitleLanguage, next);
+                  setState(() {});
+                },
+                icon: const Icon(Icons.translate_rounded, color: _green, size: 18),
+                label: Text(langLabel, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                style: _gwynButtonStyle(),
+              ),
+            ),
+            _rowTile(
+              'Subtitle Size',
+              sizeLabel,
+              trailing: OutlinedButton.icon(
+                key: const ValueKey('gwyn_settings_subtitle_size'),
+                onPressed: () {
+                  const sizes = [16.0, 20.0, 26.0, 32.0];
+                  final idx = sizes.indexWhere((s) => (s - subSize).abs() < 1.0);
+                  final next = sizes[(idx + 1) % sizes.length];
+                  _prefs.set(UserPreferences.subtitlesTextSize, next);
+                  setState(() {});
+                },
+                icon: const Icon(Icons.text_fields_rounded, color: _green, size: 18),
+                label: Text(sizeLabel, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                style: _gwynButtonStyle(),
+              ),
             ),
             _rowTile(
               'Hardware Decoding',

@@ -1121,3 +1121,30 @@ List<GwynTopicRow> gwynResolveDecadeGroups(
         ),
   ];
 }
+
+/// D10/D25: Converts technical exceptions into plain-English user messages.
+String gwynPlainEnglishError(Object error) {
+  final raw = error.toString().trim();
+  final lower = raw.toLowerCase();
+  if (lower.contains('no stream') ||
+      lower.contains('no playable') ||
+      lower.contains('no media source')) {
+    return 'No playable streams are available for this title right now. Please try again shortly.';
+  }
+  if (lower.contains('socketexception') ||
+      lower.contains('dioexception') ||
+      lower.contains('timeout') ||
+      lower.contains('failed host lookup') ||
+      lower.contains('connection refused') ||
+      lower.contains('connection reset') ||
+      lower.contains('network is unreachable') ||
+      lower.contains('502') ||
+      lower.contains('503') ||
+      lower.contains('504')) {
+    return 'Unable to reach the server right now. Please try again.';
+  }
+  if (lower.contains('401') || lower.contains('403') || lower.contains('unauthorized')) {
+    return 'Your session needs to be refreshed. Please sign in again.';
+  }
+  return 'Something went wrong loading this content. Please try again.';
+}
