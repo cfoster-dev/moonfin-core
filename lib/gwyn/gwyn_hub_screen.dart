@@ -1231,6 +1231,7 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
         byGenre.putIfAbsent(g, () => []).add(item);
       }
     }
+    final seenBritanniaKeys = <String>{};
     return ListView(
       padding: const EdgeInsets.fromLTRB(56, 8, 56, 36),
       children: [
@@ -1260,12 +1261,11 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        final seenDetailKeys = <String>{};
-        if (series.isNotEmpty) _buildPosterRow('Series', series, seenRowKeys: seenDetailKeys),
-        if (movies.isNotEmpty) _buildPosterRow('Movies', movies, seenRowKeys: seenDetailKeys),
+        if (series.isNotEmpty) _buildPosterRow('Series', series, seenRowKeys: seenBritanniaKeys),
+        if (movies.isNotEmpty) _buildPosterRow('Movies', movies, seenRowKeys: seenBritanniaKeys),
         for (final entry in byGenre.entries.take(6))
           if (entry.value.length >= gwynMinItemsFloor)
-            _buildPosterRow(entry.key, entry.value, seenRowKeys: seenDetailKeys),
+            _buildPosterRow(entry.key, entry.value, seenRowKeys: seenBritanniaKeys),
       ],
     );
   }
@@ -1432,6 +1432,8 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
             if (azAll.isNotEmpty) GwynTopicRow(title: 'A–Z', items: azAll),
           ]);
 
+    final isKidsInterior = topicName.trim().toLowerCase() == 'kids';
+    final seenSubKeys = <String>{};
     return ListView(
       key: PageStorageKey('gwyn_sub_${sid}'),
       padding: const EdgeInsets.fromLTRB(56, 8, 56, 36),
@@ -1483,12 +1485,10 @@ class _GwynHubScreenState extends State<GwynHubScreen> {
           _buildTileGrid(serverSubFolders, subtitle: 'Network'),
           const SizedBox(height: 16),
         ],
-        final isKidsInterior = topicName.trim().toLowerCase() == 'kids';
-        final seenDetailKeys = <String>{};
         for (final row in extraRows)
-          _buildPosterRow(row.title, row.items, inAnime: isAnimeHub, allowKids: isKidsInterior, seenRowKeys: seenDetailKeys),
+          _buildPosterRow(row.title, row.items, inAnime: isAnimeHub, allowKids: isKidsInterior, seenRowKeys: seenSubKeys),
         for (final row in genericRows)
-          _buildPosterRow(row.title, row.items, inAnime: isAnimeHub, allowKids: isKidsInterior, seenRowKeys: seenDetailKeys),
+          _buildPosterRow(row.title, row.items, inAnime: isAnimeHub, allowKids: isKidsInterior, seenRowKeys: seenSubKeys),
       ],
     );
   }
